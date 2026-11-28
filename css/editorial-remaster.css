@@ -1365,36 +1365,38 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 .ma-gallery--pinned #galleryGrid {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(2, clamp(170px, 23vh, 245px));
-    grid-auto-columns: clamp(190px, 19vw, 275px);
-    gap: 1.15rem;
+    grid-template-columns: none !important;
+    grid-template-rows: repeat(2, clamp(168px, 22.5vh, 240px));
+    grid-auto-columns: max-content !important;
+    row-gap: 1.35rem;
+    column-gap: 1.35rem;
     padding: 0 5vw;
     width: max-content;
     will-change: transform;
 }
 
-/* Desfase asimétrico sutil entre elementos para cadencia de revista */
+/* Ritmo editorial limpio: cada columna tiene ancho propio sin solaparse jamás */
 .ma-gallery--pinned #galleryGrid .gallery-item {
     aspect-ratio: auto;
-    width: 100%;
+    width: clamp(210px, 19vw, 275px);
     height: 100%;
     border-radius: 18px;
     opacity: 1 !important;
     transform: none !important;
 }
 
-.ma-gallery--pinned #galleryGrid .gallery-item:nth-child(4n + 2) {
-    transform: translateY(10px) !important;
-}
-
-.ma-gallery--pinned #galleryGrid .gallery-item:nth-child(4n + 3) {
-    transform: translateY(-8px) !important;
+/* Desfase vertical por columna completa (preserva intacto el row-gap entre filas) */
+.ma-gallery--pinned #galleryGrid .gallery-item:nth-child(4n + 3),
+.ma-gallery--pinned #galleryGrid .gallery-item:nth-child(4n + 4) {
+    transform: translateY(8px) !important;
 }
 
 .ma-gallery--pinned #galleryGrid .ma-gallery-quote {
     grid-row: 1 / -1;
-    width: clamp(290px, 25vw, 360px);
+    width: clamp(310px, 25vw, 370px);
     height: 100%;
+    box-sizing: border-box;
+    padding: 2rem 1.85rem;
 }
 
 .ma-gallery--pinned .ma-gallery-hud {
