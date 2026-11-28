@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <!-- Editorial Remaster: guard anti-parpadeo del intro del hero (auto-libera en 2.2s) -->
+    <script>(function(d){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;d.classList.add('er-preload');setTimeout(function(){if(d.classList.contains('er-preload')){window.__erPreloadExpired=true;d.classList.remove('er-preload');}},2200);}catch(e){}})(document.documentElement);</script>
     
     <!-- SEO Meta Tags -->
     <title>Maquillaje Profesional a Domicilio CDMX | Marian Angeles</title>
@@ -496,7 +498,7 @@
 
         /* Fix hero background bleed / white column on small screens */
         @media (max-width:480px) {
-            html, body { overflow-x: hidden; }
+            html, body { overflow-x: hidden; overflow-x: clip; }
             .hero {
                 /* ensure full-bleed background even if parent has padding */
                 width: 100vw;
@@ -508,11 +510,60 @@
             .hero-overlay { inset: 0; }
         }
     </style>
-    
+    <!-- Editorial Remaster (Lenis + GSAP + Brush Reveal + Taxi.js) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="css/editorial-remaster.css?v=2.1.0">
+
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 </head>
 <body>
+    <!-- Textura de satín líquido reactiva al scroll -->
+    <canvas id="ma-silk-bg" aria-hidden="true"></canvas>
+    <!-- Partículas de polvo iluminador (desktop puntero fino) -->
+    <canvas id="ma-shimmer-canvas" aria-hidden="true"></canvas>
+    <!-- Cursor global de pincel cosmético (desktop puntero fino) -->
+    <div id="ma-brush-cursor" aria-hidden="true">
+        <span class="ma-brush-aura"></span>
+        <svg class="ma-brush-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <defs>
+                <linearGradient id="maFerrule" x1="22" y1="22" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#F6E2A5"/>
+                    <stop offset="50%" stop-color="#D4AF37"/>
+                    <stop offset="100%" stop-color="#9A7138"/>
+                </linearGradient>
+                <linearGradient id="maBristles" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#FFF9F2"/>
+                    <stop offset="55%" stop-color="#F1DFC9"/>
+                    <stop offset="100%" stop-color="#C9A27B"/>
+                </linearGradient>
+                <linearGradient id="maHandle" x1="34" y1="34" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#2B231E"/>
+                    <stop offset="100%" stop-color="#0B0908"/>
+                </linearGradient>
+            </defs>
+            <!-- Cerdas esculpidas (punta activa en esquina superior izquierda) -->
+            <path d="M5 5 C11 5 21 10 27 18 L18 27 C10 21 5 11 5 5 Z" fill="url(#maBristles)" stroke="rgba(166,124,82,0.45)" stroke-width="0.9"/>
+            <path d="M9 9 C14 11 19 15 23 20" stroke="rgba(212,175,55,0.45)" stroke-width="0.8" stroke-linecap="round"/>
+            <!-- Virola dorada -->
+            <path d="M27 18 L36 27 L27 36 L18 27 Z" fill="url(#maFerrule)" stroke="rgba(255,248,230,0.65)" stroke-width="0.7"/>
+            <line x1="22" y1="31" x2="31" y2="22" stroke="rgba(255,255,255,0.5)" stroke-width="0.8"/>
+            <!-- Mango negro ébano -->
+            <path d="M36 27 L58 49 C60.5 51.5 60.5 55.5 58 58 C55.5 60.5 51.5 60.5 49 58 L27 36 Z" fill="url(#maHandle)" stroke="rgba(212,175,55,0.35)" stroke-width="0.8"/>
+        </svg>
+    </div>
+    <!-- Cortinilla SPA global de Taxi.js (brochazo Champagne Gold + Espresso + Monograma MA) -->
+    <div class="ma-page-transition" id="maPageTransition" aria-hidden="true">
+        <div class="ma-transition-layer ma-transition-layer--gold"></div>
+        <div class="ma-transition-layer ma-transition-layer--espresso"></div>
+        <div class="ma-transition-brand">
+            <svg class="ma-monogram" viewBox="0 0 140 84" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path class="ma-monogram-stroke" d="M16 70 V16 L43 52 L70 16 V70" stroke="#E6C994" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path class="ma-monogram-stroke" d="M76 70 L101 16 L126 70 M84 52 H118" stroke="#D4AF37" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="ma-transition-caption">Marian Angeles · Editorial</span>
+        </div>
+    </div>
     
 
     <!-- Navigation -->
@@ -576,23 +627,76 @@
         </div>
     </div>
 
-    <!-- Hero Section -->
-    <section class="hero" id="home">
+    <!-- Contenido SPA gestionado por Taxi.js -->
+    <main data-taxi>
+    <div data-taxi-view="home">
+
+    <!-- Hero Section — Editorial Interactivo Antes / Después -->
+    <section class="hero ma-hero-editorial" id="home" data-bg-theme="ivory">
         <div class="hero-overlay"></div>
         <div class="hero-content">
-            <div class="hero-text">
-                <h1 class="hero-title">
-                    <span class="subtitle">Makeup Artist Profesional en CDMX</span>
-                    <span class="main-title">Marian Angeles</span>
-                </h1>
-                <p class="hero-description">Transformando tu belleza en arte con técnicas profesionales y productos de alta calidad</p>
-                <div class="hero-buttons">
-                    <a href="https://wa.me/525661430855?text=Hola%20quiero%20una%20cita" class="btn btn-primary track-gtag" data-gtag-event="generate_lead" data-gtag-method="whatsapp" data-gtag-label="hero_agendar_cita" target="_blank" rel="noopener">
-                        <i class="fab fa-whatsapp"></i> Agendar Cita
+            <div class="ma-hero-grid">
+                <div class="hero-text">
+                    <div class="ma-hero-kicker">
+                        <span class="ma-hero-kicker__line" aria-hidden="true"></span>
+                        <span>Atelier Móvil · CDMX &amp; Destinos</span>
+                    </div>
+                    <h1 class="hero-title">
+                        <span class="subtitle">Makeup Artist Profesional en CDMX</span>
+                        <span class="main-title">Marian Angeles</span>
+                    </h1>
+                    <p class="hero-description">Transformando tu belleza en arte con técnicas profesionales y productos de alta calidad</p>
+                    <div class="hero-buttons">
+                        <a href="https://wa.me/525661430855?text=Hola%20quiero%20una%20cita" class="btn btn-primary track-gtag" data-gtag-event="generate_lead" data-gtag-method="whatsapp" data-gtag-label="hero_agendar_cita" target="_blank" rel="noopener">
+                            <i class="fab fa-whatsapp"></i> Agendar Cita
+                        </a>
+                        <a href="#gallery" class="btn btn-secondary track-gtag" data-gtag-event="select_content" data-gtag-method="hero_cta" data-gtag-label="hero_ver_portafolio">
+                            Ver Portafolio
+                        </a>
+                    </div>
+
+                    <!-- Tarjeta editorial "Agenda Abierta" (ubicada bajo los CTAs, sin invadir el retrato) -->
+                    <a href="https://wa.me/525661430855?text=Hola%20Marian%2C%20quiero%20consultar%20fechas%20de%20la%20Temporada%20Novias%20y%20Eventos"
+                       class="ma-agenda-card track-gtag"
+                       data-gtag-event="generate_lead"
+                       data-gtag-method="whatsapp"
+                       data-gtag-label="hero_agenda_abierta"
+                       target="_blank"
+                       rel="noopener">
+                        <svg class="ma-agenda-border" viewBox="0 0 460 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <polygon points="12,1 459,1 459,60 448,71 1,71 1,12" fill="none" stroke="#D4AF37" stroke-width="1.25"/>
+                        </svg>
+                        <div class="ma-agenda-card__body">
+                            <div class="ma-agenda-card__top">
+                                <span class="ma-agenda-dot" aria-hidden="true"></span>
+                                <span class="ma-agenda-eyebrow">Disponibilidad 2026</span>
+                            </div>
+                            <div class="ma-agenda-card__title">Temporada Novias &amp; Eventos • Agenda Abierta</div>
+                        </div>
+                        <span class="ma-agenda-card__cta">
+                            <span>Apartar</span>
+                            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </span>
                     </a>
-                    <a href="#gallery" class="btn btn-secondary track-gtag" data-gtag-event="select_content" data-gtag-method="hero_cta" data-gtag-label="hero_ver_portafolio">
-                        Ver Portafolio
-                    </a>
+                </div>
+
+                <div class="ma-hero-visual">
+                    <div class="ma-hero-stage" data-focus-x="0.5" data-focus-y="0.32" data-before-src="https://res.cloudinary.com/lealtix-media/image/upload/e_saturation:-65/e_contrast:-22/e_brightness:6/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg">
+                        <!-- Capa base: Look Bridal Glam HD terminado -->
+                        <img class="ma-hero-stage__after"
+                            src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg"
+                            alt="Look Bridal Glam HD terminado por Marian Angeles"
+                            width="800" height="1000" fetchpriority="high" decoding="async" draggable="false">
+                        <!-- Capa superior: Piel preparada que se revela con el pincel (destination-out) -->
+                        <canvas class="ma-hero-canvas" aria-hidden="true"></canvas>
+                        <span class="ma-hero-stage__pill" aria-hidden="true">
+                            <i class="fas fa-paintbrush"></i> Pasa el pincel · Antes / Después
+                        </span>
+                        <button type="button" class="ma-hero-toggle" data-ma-hero-toggle aria-label="Alternar look terminado o maquillar de nuevo">
+                            <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                            <span>Ver look HD</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -602,7 +706,7 @@
     </section>
 
     <!-- About Section -->
-    <section class="about" id="about">
+    <section class="about" id="about" data-bg-theme="champagne">
         <div class="container">
             <div class="about-wrapper">
                 <div class="about-image" data-aos="fade-right">
@@ -678,48 +782,146 @@
         </div>
     </section>
 
-    <!-- SEO Section - Service Areas (consolidated) -->
-    <section class="seo-content" style="padding: 60px 0; background-color: var(--color-beige);">
-    <div class="container">
-        <div style="max-width: 900px; margin: 0 auto; text-align: center;">
+    <!-- ACTO 2 · El Ritual / Skin Prep (contenido SEO preservado, estructura scrollytelling) -->
+    <section class="seo-content er-ritual" id="ritual" data-bg-theme="rose" aria-labelledby="ritual-title">
+        <div class="container">
+            <div class="er-ritual__layout">
+                <div class="er-ritual__intro">
+                    <span class="section-label">El Ritual</span>
+                    <h2 class="er-ritual__title" id="ritual-title">¿Qué incluye mi servicio de maquillaje profesional?</h2>
+                    <p class="er-ritual__lead">
+                        Cada servicio está diseñado para ofrecerte una experiencia completa, cuidando cada detalle para que tu
+                        maquillaje luzca impecable, natural y de larga duración.
+                    </p>
+                    <div class="er-ritual__index" aria-hidden="true">
+                        <span class="er-ritual__rail"><span class="er-ritual__progress-bar"></span></span>
+                        <ol>
+                            <li class="is-active"><span>01</span> Hidratación profunda</li>
+                            <li><span>02</span> Visagismo y colorimetría HD</li>
+                            <li><span>03</span> Peinado y styling final</li>
+                        </ol>
+                    </div>
+                </div>
 
-            <h2 style="font-family: 'Playfair Display', serif; font-size: 2.4rem; color: var(--color-primary); margin-bottom: 1.8rem;">
-                ¿Qué incluye mi servicio de maquillaje profesional?
-            </h2>
+                <div class="er-ritual__stage">
+                    <div class="er-ritual__visual">
+                        <!-- Capa 1 · Skin Prep de Lujo (Fotografía editorial real) -->
+                        <figure class="er-ritual__layer er-ritual__layer--1">
+                            <img class="er-ritual__photo"
+                                src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_900,h_560,c_fill,g_face/v1767980711/maquillaje-novia-natural.jpg_suqyey.png"
+                                alt="Preparación de piel luminosa y acabado natural de lujo por Marian Angeles"
+                                width="900" height="560" loading="lazy" decoding="async">
+                            <span class="er-ritual__scrim" aria-hidden="true"></span>
+                            <figcaption class="er-ritual__chip">
+                                <span class="er-ritual__chip-step">01</span> Skin Prep &amp; Piel Luminosa
+                            </figcaption>
+                        </figure>
+                        <!-- Capa 2 · Maquillaje HD y Colorimetría (Fotografía editorial real) -->
+                        <figure class="er-ritual__layer er-ritual__layer--2">
+                            <img class="er-ritual__photo"
+                                src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_900,h_560,c_fill,g_face/v1767980710/maquillaje-novia-dia.jpg_ror7ud.jpg"
+                                alt="Maquillaje HD profesional con visagismo y colorimetría por Marian Angeles"
+                                width="900" height="560" loading="lazy" decoding="async">
+                            <span class="er-ritual__scrim" aria-hidden="true"></span>
+                            <figcaption class="er-ritual__chip">
+                                <span class="er-ritual__chip-step">02</span> Maquillaje HD &amp; Visagismo
+                            </figcaption>
+                        </figure>
+                        <!-- Capa 3 · Peinado y Styling Final (Fotografía editorial real) -->
+                        <figure class="er-ritual__layer er-ritual__layer--3">
+                            <img class="er-ritual__photo"
+                                src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_900,h_560,c_fill,g_auto/v1767980710/peinado-novia-elegante.jpg_nsm6ww.jpg"
+                                alt="Peinado nupcial y styling final profesional por Marian Angeles"
+                                width="900" height="560" loading="lazy" decoding="async">
+                            <span class="er-ritual__scrim" aria-hidden="true"></span>
+                            <figcaption class="er-ritual__chip">
+                                <span class="er-ritual__chip-step">03</span> Peinado &amp; Styling Final
+                            </figcaption>
+                        </figure>
+                    </div>
 
-            <p style="font-size: 1.1rem; color: #666; line-height: 1.8; margin-bottom: 2rem;">
-                Cada servicio está diseñado para ofrecerte una experiencia completa, cuidando cada detalle para que tu
-                maquillaje luzca impecable, natural y de larga duración.
-            </p>
-
-            <div style="text-align: left; max-width: 750px; margin: 0 auto;">
-
-                <p style="font-size: 1.05rem; color: #555; line-height: 1.7; margin-bottom: 1.4rem;">
-                    <strong>✨ Skin Prep de Lujo:</strong><br>
-                    Ritual profesional de limpieza e hidratación profunda que prepara tu piel para que el maquillaje se
-                    funda perfectamente y luzca fresca, luminosa y saludable desde el primer momento.
-                </p>
-
-                <p style="font-size: 1.05rem; color: #555; line-height: 1.7; margin-bottom: 1.4rem;">
-                    <strong>💄 Maquillaje de Larga Duración (HD):</strong><br>
-                    Acabado profesional de alta definición, resistente a emociones, calor y flashes, ideal para eventos,
-                    fotografía y video, manteniendo un look impecable durante horas.
-                </p>
-
-                <p style="font-size: 1.05rem; color: #555; line-height: 1.7;">
-                    <strong>💇‍♀️ Peinado y Styling Final:</strong><br>
-                    Estilos personalizados que se adaptan a tu personalidad, tipo de evento y vestuario, logrando un look
-                    armonioso, elegante y completamente balanceado.
-                </p>
-
+                    <ol class="er-ritual__steps">
+                        <li class="er-ritual__step">
+                            <span class="er-ritual__num" aria-hidden="true">01</span>
+                            <p>
+                                <strong>✨ Skin Prep de Lujo:</strong>
+                                Ritual profesional de limpieza e hidratación profunda que prepara tu piel para que el maquillaje se
+                                funda perfectamente y luzca fresca, luminosa y saludable desde el primer momento.
+                            </p>
+                        </li>
+                        <li class="er-ritual__step">
+                            <span class="er-ritual__num" aria-hidden="true">02</span>
+                            <p>
+                                <strong>💄 Maquillaje de Larga Duración (HD):</strong>
+                                Acabado profesional de alta definición, resistente a emociones, calor y flashes, ideal para eventos,
+                                fotografía y video, manteniendo un look impecable durante horas.
+                            </p>
+                        </li>
+                        <li class="er-ritual__step">
+                            <span class="er-ritual__num" aria-hidden="true">03</span>
+                            <p>
+                                <strong>💇‍♀️ Peinado y Styling Final:</strong>
+                                Estilos personalizados que se adaptan a tu personalidad, tipo de evento y vestuario, logrando un look
+                                armonioso, elegante y completamente balanceado.
+                            </p>
+                        </li>
+                    </ol>
+                </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
+
+    <!-- ACTO 3 · La Prueba de Resistencia HD (Brush Reveal en Canvas) -->
+    <!-- Para usar tu par real Antes/Después: cambia los src de ambas <img> (mismo encuadre y proporción).
+         data-focus-x / data-focus-y (0–1) alinean <img> y Canvas al milímetro (object-position compartido). -->
+    <section class="er-brush" id="brush-reveal" data-bg-theme="espresso" aria-labelledby="brush-title">
+        <div class="container">
+            <div class="er-brush__layout">
+                <div class="er-brush__copy">
+                    <span class="section-label" data-er-reveal>La Prueba HD</span>
+                    <h2 class="section-title" id="brush-title" data-er-reveal>Resistente a emociones, calor y flashes</h2>
+                    <p class="er-brush__text" data-er-reveal>
+                        Desliza el cursor (o tu dedo) sobre el retrato como si fuera una brocha y descubre el acabado HD:
+                        piel preparada, sellado profesional y un look que se mantiene impecable de la ceremonia al último baile.
+                    </p>
+                    <ul class="er-brush__claims" data-er-reveal>
+                        <li><i class="fas fa-face-sad-tear" aria-hidden="true"></i> Emociones</li>
+                        <li><i class="fas fa-temperature-high" aria-hidden="true"></i> Calor</li>
+                        <li><i class="fas fa-camera-retro" aria-hidden="true"></i> Flashes</li>
+                    </ul>
+                    <div class="er-brush__controls" data-er-reveal>
+                        <button type="button" class="er-brush__btn" data-er-brush="reveal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Revelar look completo</button>
+                        <button type="button" class="er-brush__btn er-brush__btn--ghost" data-er-brush="reset"><i class="fas fa-paintbrush" aria-hidden="true"></i> Maquillar de nuevo</button>
+                    </div>
+                    <div data-er-reveal>
+                        <a href="https://wa.me/525661430855?text=Hola%20Marian%2C%20quiero%20cotizar%20mi%20look%20HD" class="btn btn-primary track-gtag" data-gtag-event="generate_lead" data-gtag-method="whatsapp" data-gtag-label="brush_reveal_whatsapp" target="_blank" rel="noopener">
+                            <i class="fab fa-whatsapp"></i> Quiero mi look HD
+                        </a>
+                    </div>
+                </div>
+
+                <figure class="er-brush__stage" data-focus-x="0.5" data-focus-y="0.35" data-reveal-threshold="0.6" data-er-reveal>
+                    <img class="er-brush__img er-brush__img--before"
+                        src="https://res.cloudinary.com/lealtix-media/image/upload/e_saturation:-60/e_contrast:-20/e_brightness:6/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg"
+                        alt="Referencia de piel preparada antes del acabado de maquillaje HD"
+                        width="800" height="1000" loading="lazy" decoding="async" draggable="false">
+                    <img class="er-brush__img er-brush__img--after"
+                        src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg"
+                        alt="Look final de maquillaje de novia HD con piel glow por Marian Angeles"
+                        width="800" height="1000" loading="lazy" decoding="async" draggable="false">
+                    <canvas class="er-brush__canvas" aria-hidden="true"></canvas>
+                    <span class="er-brush__cursor" aria-hidden="true"></span>
+                    <span class="er-brush__tag er-brush__tag--before" aria-hidden="true">Piel preparada</span>
+                    <span class="er-brush__tag er-brush__tag--after" aria-hidden="true">Look HD</span>
+                    <figcaption class="er-brush__hint"><i class="fas fa-paintbrush" aria-hidden="true"></i> Pinta con el cursor para revelar</figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
 
 
     <!-- Video Spotlight Section -->
-    <section class="video-spotlight" id="video-spotlight">
+    <section class="video-spotlight" id="video-spotlight" data-bg-theme="ivory">
         <div class="container">
             <div class="video-spotlight-wrapper">
                 <div class="video-spotlight-media" data-aos="fade-right">
@@ -762,15 +964,17 @@
     </section>
 
 
-    <!-- Gallery Section -->
-    <section class="gallery" id="gallery">
+    <!-- Gallery Section — Recorrido Editorial Horizontal en Desktop -->
+    <section class="gallery ma-gallery-section" id="gallery" data-bg-theme="pearl">
         <div class="container">
-            <div class="section-header" data-aos="fade-up">
+            <div class="section-header ma-gallery-header" data-aos="fade-up">
                 <span class="section-label">Portafolio</span>
                 <h2 class="section-title">Galería Artística</h2>
                 <p class="section-description">Explora mi trabajo y descubre el arte del maquillaje profesional</p>
             </div>
-            
+        </div>
+
+        <div class="ma-gallery-viewport">
             <div class="gallery-grid" id="galleryGrid">
                 <!-- Gallery items will be loaded here -->
 
@@ -829,6 +1033,16 @@
                         <i class="fas fa-search-plus"></i>
                     </div>
                 </div>
+
+                <!-- Tarjeta Tipográfica Editorial 1 -->
+                <aside class="ma-gallery-quote" aria-label="Cita editorial de Marian Angeles">
+                    <span class="ma-gallery-quote__num">01 · Filosofía</span>
+                    <blockquote>“El maquillaje perfecto no es el que más cubre, sino el que mejor resalta tu esencia.”</blockquote>
+                    <svg class="ma-calligraphy-svg" viewBox="0 0 220 44" fill="none" aria-hidden="true" focusable="false">
+                        <path class="ma-calligraphy-path" d="M8 32 C34 8, 56 38, 86 22 C112 8, 134 36, 168 18 C186 9, 200 18, 212 12" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <cite>Marian Angeles · Makeup Artist</cite>
+                </aside>
                 <div class="gallery-item" data-aos="fade-up" data-aos-delay="300">
                     <img src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_600/v1767933487/transformacion-maquillaje-piel-madura_gxdbkk.jpg" alt="Transformación con maquillaje profesional para piel madura" loading="lazy">
                     <div class="gallery-overlay">
@@ -919,6 +1133,16 @@
                         <i class="fas fa-search-plus"></i>
                     </div>
                 </div>
+
+                <!-- Tarjeta Tipográfica Editorial 2 -->
+                <aside class="ma-gallery-quote ma-gallery-quote--dark" aria-label="Cita editorial sobre técnica HD">
+                    <span class="ma-gallery-quote__num">02 · Precisión HD</span>
+                    <blockquote>“Piel luminosa, sellado de larga duración y armonía editorial para cada flash y cada emoción.”</blockquote>
+                    <svg class="ma-calligraphy-svg" viewBox="0 0 220 44" fill="none" aria-hidden="true" focusable="false">
+                        <path class="ma-calligraphy-path" d="M10 26 C42 42, 68 6, 108 26 C142 42, 174 8, 210 22" stroke="#E6C994" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <cite>10+ Años · Novias &amp; Editorial</cite>
+                </aside>
                 <div class="gallery-item" data-aos="fade-up" data-aos-delay="300">
                     <img src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_600/v1767933474/peinado-novia-romantico_clr7ct.jpg" alt="Peinado romántico para novia" loading="lazy">
                     <div class="gallery-overlay">
@@ -1029,10 +1253,18 @@
                 </div>
             </div>
         </div>
+
+        <div class="container">
+            <div class="ma-gallery-hud" aria-hidden="true">
+                <span class="ma-gallery-hud__label">Desliza para recorrer el portafolio</span>
+                <div class="ma-gallery-hud__rail"><span class="ma-gallery-hud__fill"></span></div>
+                <span class="ma-gallery-hud__count">40 Looks</span>
+            </div>
+        </div>
     </section>
 
     <!-- Services Section -->
-    <section class="services" id="services">
+    <section class="services" id="services" data-bg-theme="champagne">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Lo que ofrezco</span>
@@ -1172,7 +1404,7 @@
     -->
 
     <!-- FAQ Section -->
-    <section class="faq-section" id="faq" aria-label="Preguntas Frecuentes">
+    <section class="faq-section" id="faq" data-bg-theme="ivory" aria-label="Preguntas Frecuentes">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Resolvemos tus dudas</span>
@@ -1295,7 +1527,7 @@
     <!-- End FAQ Section -->
 
     <!-- Contact Section -->
-    <section class="contact" id="contact" style="background: var(--color-beige);">
+    <section class="contact" id="contact" data-bg-theme="rose" style="background: var(--color-beige);">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Conectemos</span>
@@ -1439,7 +1671,7 @@
     </section>
 
     <!-- Map Section: responsive, accessible embed for SEO/CTR -->
-    <section class="map-section" aria-label="Ubicación en Google Maps" style="padding: 30px 0; background: var(--color-light-gray);">
+    <section class="map-section" data-bg-theme="pearl" aria-label="Ubicación en Google Maps" style="padding: 30px 0; background: var(--color-light-gray);">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Encuéntrame</span>
@@ -1470,7 +1702,7 @@
     </section>
 
     <!-- Service Areas Section -->
-    <section class="service-areas" id="service-areas">
+    <section class="service-areas" id="service-areas" data-bg-theme="champagne">
         <div class="container">
             <div class="service-areas-shell">
                 <div class="service-areas-header">
@@ -1594,6 +1826,9 @@
         </div>
     </footer>
 
+    </div>
+    </main>
+
     <!-- WhatsApp Floating Button -->
     <a href="https://wa.me/525661430855?text=Hola%20quiero%20una%20cita" class="whatsapp-float track-gtag" data-gtag-event="generate_lead" data-gtag-method="whatsapp" data-gtag-label="floating_whatsapp" target="_blank" rel="noopener" aria-label="Contactar por WhatsApp">
         <i class="fab fa-whatsapp"></i>
@@ -1612,7 +1847,17 @@
     </div>
 
     <!-- Scripts -->
-    <script src="js/script.min.js?v=1.1.0" defer></script>
+    <script src="js/script.min.js?v=1.3.0" defer></script>
+    <!-- Editorial Remaster: GSAP + ScrollTrigger + Lenis + Taxi.js (ESM) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
+    <script type="module">
+        import { Core, Transition } from 'https://cdn.jsdelivr.net/npm/@unseenco/taxi@2/+esm';
+        window.__maTaxiLib = { Core, Transition };
+        window.dispatchEvent(new CustomEvent('ma:taxi-ready'));
+    </script>
+    <script src="js/editorial-remaster.js?v=2.1.0" defer></script>
     
 </body>
 </html>
