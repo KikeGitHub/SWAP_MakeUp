@@ -512,7 +512,7 @@
     </style>
     <!-- Editorial Remaster (Lenis + GSAP + Brush Reveal + Taxi.js) -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="stylesheet" href="css/editorial-remaster.css?v=2.3.0">
+    <link rel="stylesheet" href="css/editorial-remaster.css?v=2.4.0">
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
@@ -722,7 +722,7 @@
     </div>
 
     <!-- About Section -->
-    <section class="about ma-palette-surface" id="about" data-bg-theme="champagne">
+    <section class="about ma-tex-foundation" id="about" data-bg-theme="champagne">
         <div class="container">
             <div class="about-wrapper">
                 <div class="about-image" data-aos="fade-right">
@@ -799,7 +799,7 @@
     </section>
 
     <!-- ACTO 2 · El Ritual / Skin Prep (contenido SEO preservado, estructura scrollytelling) -->
-    <section class="seo-content er-ritual" id="ritual" data-bg-theme="rose" aria-labelledby="ritual-title">
+    <section class="seo-content er-ritual ma-tex-serum" id="ritual" data-bg-theme="rose" aria-labelledby="ritual-title">
         <div class="container">
             <div class="er-ritual__layout">
                 <div class="er-ritual__intro">
@@ -942,7 +942,7 @@
 
 
     <!-- Video Spotlight Section -->
-    <section class="video-spotlight" id="video-spotlight" data-bg-theme="ivory">
+    <section class="video-spotlight ma-tex-highlighter" id="video-spotlight" data-bg-theme="ivory">
         <div class="container">
             <div class="video-spotlight-wrapper">
                 <div class="video-spotlight-media" data-aos="fade-right">
@@ -1285,7 +1285,7 @@
     </section>
 
     <!-- Services Section -->
-    <section class="services ma-palette-surface" id="services" data-bg-theme="champagne">
+    <section class="services ma-palette-surface ma-tex-palette" id="services" data-bg-theme="champagne">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Lo que ofrezco</span>
@@ -1293,26 +1293,28 @@
                 <p class="section-description">Paquetes profesionales diseñados para cada ocasión especial</p>
             </div>
 
-            <!-- Paleta Cosmética Interactiva (texturas de sombras prensadas de Marian Angeles) -->
-            <div class="ma-palette-case" aria-label="Paleta de tonos y texturas cosméticas">
+            <!-- Paleta Cosmética Interactiva Couture (estuche de sombras prensadas de Marian Angeles) -->
+            <div class="ma-palette-case" aria-label="Paleta interactiva de tonos y texturas cosméticas">
+                <span class="ma-palette-case__clasp" aria-hidden="true"></span>
                 <div class="ma-palette-case__meta">
                     <span class="ma-palette-case__eyebrow">Atelier Colorimetry · Texturas HD</span>
                     <span class="ma-palette-case__shade" data-ma-shade-label>24K Champagne · Acabado Luminoso</span>
+                    <span class="ma-palette-case__hint">Pasa el pincel o elige un tono para probar la atmósfera</span>
                 </div>
                 <div class="ma-palette-pans" role="group" aria-label="Tonos de la paleta">
-                    <button type="button" class="ma-palette-pan" data-shade="Porcelain Glow · Skin Prep Luminoso" data-rgb="245,235,224" data-tint="rgba(245,235,224,0.34)" style="--pan-a:#FFFDF9; --pan-b:#E8D3BD;" aria-label="Tono Porcelain Glow">
+                    <button type="button" class="ma-palette-pan" data-shade="Porcelain Glow · Skin Prep Luminoso" data-rgb="245,235,224" data-tint="rgba(245,235,224,0.42)" style="--pan-a:#FFFDF9; --pan-b:#E8D3BD;" aria-label="Tono Porcelain Glow">
                         <span class="ma-pan-name">Porcelain</span>
                     </button>
-                    <button type="button" class="ma-palette-pan" data-shade="Rose Velvet · Rubor Nupcial" data-rgb="230,184,175" data-tint="rgba(230,184,175,0.24)" style="--pan-a:#F2CFC8; --pan-b:#C6897E;" aria-label="Tono Rose Velvet">
+                    <button type="button" class="ma-palette-pan" data-shade="Rose Velvet · Rubor Nupcial" data-rgb="230,184,175" data-tint="rgba(230,184,175,0.34)" style="--pan-a:#F2CFC8; --pan-b:#C6897E;" aria-label="Tono Rose Velvet">
                         <span class="ma-pan-name">Rose Velvet</span>
                     </button>
-                    <button type="button" class="ma-palette-pan is-active" data-shade="24K Champagne · Acabado Luminoso" data-rgb="212,175,55" data-tint="rgba(212,175,55,0.18)" style="--pan-a:#F7E3A1; --pan-b:#BA8D2C;" aria-label="Tono 24K Champagne">
+                    <button type="button" class="ma-palette-pan is-active" data-shade="24K Champagne · Acabado Luminoso" data-rgb="212,175,55" data-tint="rgba(212,175,55,0.24)" style="--pan-a:#F7E3A1; --pan-b:#BA8D2C;" aria-label="Tono 24K Champagne">
                         <span class="ma-pan-name">24K Gold</span>
                     </button>
-                    <button type="button" class="ma-palette-pan" data-shade="Bronze Satin · Contorno Editorial" data-rgb="166,124,82" data-tint="rgba(166,124,82,0.20)" style="--pan-a:#C99E72; --pan-b:#865C36;" aria-label="Tono Bronze Satin">
+                    <button type="button" class="ma-palette-pan" data-shade="Bronze Satin · Contorno Editorial" data-rgb="166,124,82" data-tint="rgba(166,124,82,0.26)" style="--pan-a:#C99E72; --pan-b:#865C36;" aria-label="Tono Bronze Satin">
                         <span class="ma-pan-name">Bronze</span>
                     </button>
-                    <button type="button" class="ma-palette-pan" data-shade="Espresso Kohl · Mirada Intensa" data-rgb="118,86,66" data-tint="rgba(42,31,27,0.14)" style="--pan-a:#5C463B; --pan-b:#1F1713;" aria-label="Tono Espresso Kohl">
+                    <button type="button" class="ma-palette-pan" data-shade="Espresso Kohl · Mirada Intensa" data-rgb="118,86,66" data-tint="rgba(64,46,38,0.22)" style="--pan-a:#5C463B; --pan-b:#1F1713;" aria-label="Tono Espresso Kohl">
                         <span class="ma-pan-name">Espresso</span>
                     </button>
                 </div>
@@ -1450,7 +1452,7 @@
     -->
 
     <!-- FAQ Section -->
-    <section class="faq-section" id="faq" data-bg-theme="ivory" aria-label="Preguntas Frecuentes">
+    <section class="faq-section ma-tex-velvet" id="faq" data-bg-theme="ivory" aria-label="Preguntas Frecuentes">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Resolvemos tus dudas</span>
@@ -1573,7 +1575,7 @@
     <!-- End FAQ Section -->
 
     <!-- Contact Section -->
-    <section class="contact" id="contact" data-bg-theme="rose" style="background: var(--color-beige);">
+    <section class="contact ma-tex-blush" id="contact" data-bg-theme="rose" style="background: var(--color-beige);">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
                 <span class="section-label">Conectemos</span>
@@ -1748,7 +1750,7 @@
     </section>
 
     <!-- Service Areas Section -->
-    <section class="service-areas" id="service-areas" data-bg-theme="champagne">
+    <section class="service-areas ma-tex-goldfoil" id="service-areas" data-bg-theme="champagne">
         <div class="container">
             <div class="service-areas-shell">
                 <div class="service-areas-header">
@@ -1903,7 +1905,7 @@
         window.__maTaxiLib = { Core, Transition };
         window.dispatchEvent(new CustomEvent('ma:taxi-ready'));
     </script>
-    <script src="js/editorial-remaster.js?v=2.3.0" defer></script>
+    <script src="js/editorial-remaster.js?v=2.4.0" defer></script>
     
 </body>
 </html>

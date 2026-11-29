@@ -1981,7 +1981,6 @@
         safe('shimmer', function () { shimmerController = initShimmerCanvas(); });
         safe('cursor', function () { cursorController = initGlobalBrushCursor(); });
         safe('darkPriority', watchDarkModePriority);
-        registerFrame(function (now, dt) { if (macroTick) macroTick(now, dt); });
         safe('ticker', startUnifiedTicker);
 
         mountView(document.querySelector('[data-taxi-view]') || document, false);
