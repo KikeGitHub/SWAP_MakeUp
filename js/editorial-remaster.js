@@ -753,6 +753,177 @@
     }
 
     // -------------------------------------------------------
+    // 8B. Máscara automática exclusiva del rostro (YCbCr + óvalo suave)
+    //     Mantiene el fondo, ropa y cabello 100% intactos en color real;
+    //     el efecto "Antes / Después" aplica ÚNICAMENTE sobre el rostro.
+    // -------------------------------------------------------
+    function smoothstep(edge0, edge1, x) {
+        var t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    function buildFaceOnlyLayer(beforeImg, afterImg, W, H, fx, fy) {
+        var out = document.createElement('canvas');
+        out.width = W;
+        out.height = H;
+        var octx = out.getContext('2d');
+        if (!octx || !beforeImg || !beforeImg.naturalWidth) return { canvas: out, cx: 0.5, cy: 0.44, rx: 0.28, ry: 0.32 };
+
+        // Analiza el retrato terminado en baja resolución (< 2 ms) para aislar solo piel + maquillaje del rostro
+        var sw = 128;
+        var sh = Math.max(64, Math.round(sw * (H / Math.max(W, 1))));
+        var sample = document.createElement('canvas');
+        sample.width = sw;
+        sample.height = sh;
+        var sctx = sample.getContext('2d', { willReadFrequently: true });
+
+        var maskSmall = document.createElement('canvas');
+        maskSmall.width = sw;
+        maskSmall.height = sh;
+        var mctx = maskSmall.getContext('2d');
+
+        var cx = 0.5, cy = 0.48, rx = 0.26, ry = 0.30;
+        var pixelMaskBuilt = false;
+
+        if (afterImg && afterImg.naturalWidth) {
+            try {
+                drawCoverImage(sctx, afterImg, sw, sh, fx, fy);
+                var imgData = sctx.getImageData(0, 0, sw, sh);
+                var data = imgData.data;
+                var skin = new Float32Array(sw * sh);
+
+                // Paso 1: Probabilidad de tono de piel / rubor / labial en espacio YCbCr
+                var sumW = 0, sumX = 0, sumY = 0;
+                for (var y = 0; y < sh; y++) {
+                    var ny = y / sh;
+                    for (var x = 0; x < sw; x++) {
+                        var nx = x / sw;
+                        var idx = (y * sw + x) * 4;
+                        var r = data[idx], g = data[idx + 1], b = data[idx + 2];
+
+                        var Y  = 0.299 * r + 0.587 * g + 0.114 * b;
+                        var Cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+                        var Cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+
+                        // Excluye paredes neutras/grises, plantas verdes y blusas blancas
+                        var wCr = smoothstep(132, 139, Cr) * (1 - smoothstep(174, 188, Cr));
+                        var wCb = smoothstep(76, 86, Cb) * (1 - smoothstep(123, 130, Cb));
+                        var wWarm = smoothstep(10, 22, r - b) * smoothstep(2, 12, r - g);
+                        var wNotWhite = 1 - smoothstep(205, 226, Y) * (1 - smoothstep(135, 144, Cr));
+                        var wNotDark = smoothstep(42, 68, Y);
+                        var p = wCr * wCb * wWarm * wNotWhite * wNotDark;
+                        skin[y * sw + x] = p;
+
+                        // Prioriza la zona central-superior del retrato para hallar el rostro (ignora cuello/escote en bordes)
+                        if (p > 0.25 && nx > 0.16 && nx < 0.84 && ny > 0.14 && ny < 0.82) {
+                            var spatialBias = 1 - Math.abs(nx - 0.5) * 0.6;
+                            var w = p * spatialBias;
+                            sumW += w;
+                            sumX += nx * w;
+                            sumY += ny * w;
+                        }
+                    }
+                }
+
+                if (sumW > 120) {
+                    cx = clamp(sumX / sumW, 0.28, 0.72);
+                    cy = clamp(sumY / sumW, 0.24, 0.68);
+
+                    var varX = 0, varY = 0;
+                    for (var y2 = 0; y2 < sh; y2++) {
+                        var ny2 = y2 / sh;
+                        for (var x2 = 0; x2 < sw; x2++) {
+                            var nx2 = x2 / sw;
+                            var p2 = skin[y2 * sw + x2];
+                            if (p2 > 0.25 && nx2 > 0.16 && nx2 < 0.84 && ny2 > 0.14 && ny2 < 0.82) {
+                                var dx2 = nx2 - cx;
+                                var dy2 = ny2 - cy;
+                                varX += dx2 * dx2 * p2;
+                                varY += dy2 * dy2 * p2;
+                            }
+                        }
+                    }
+                    rx = clamp(Math.sqrt(varX / sumW) * 2.15, 0.20, 0.36);
+                    ry = clamp(Math.sqrt(varY / sumW) * 2.15, 0.24, 0.40);
+
+                    // Paso 2: Combina probabilidad de piel + núcleo ocular/cejas/labios dentro del rostro,
+                    // manteniendo el fondo, cabello exterior y ropa completamente transparentes (alpha = 0).
+                    var maskData = mctx.createImageData(sw, sh);
+                    var md = maskData.data;
+                    for (var y3 = 0; y3 < sh; y3++) {
+                        var ny3 = y3 / sh;
+                        for (var x3 = 0; x3 < sw; x3++) {
+                            var nx3 = x3 / sw;
+                            var ox = (nx3 - cx) / rx;
+                            var oy = (ny3 - cy) / ry;
+                            var dist = Math.sqrt(ox * ox + oy * oy);
+                            var i3 = (y3 * sw + x3) * 4;
+                            var r3 = data[i3], g3 = data[i3 + 1], b3 = data[i3 + 2];
+                            var Y3 = 0.299 * r3 + 0.587 * g3 + 0.114 * b3;
+                            var Cr3 = 128 + 0.5 * r3 - 0.418688 * g3 - 0.081312 * b3;
+
+                            // Recorte espacial suave alrededor del rostro detectado
+                            var outerGate = 1 - smoothstep(0.76, 1.18, dist);
+                            // Núcleo interior (incluye ojos, pestañas, cejas y labios oscuros sin tocar el cabello exterior)
+                            var isNotWallOrShirt = 1 - smoothstep(195, 220, Y3) * (1 - smoothstep(134, 142, Cr3));
+                            var innerCore = (1 - smoothstep(0.50, 0.78, dist)) * isNotWallOrShirt;
+
+                            var sp = skin[y3 * sw + x3];
+                            var alpha = Math.max(sp * outerGate, innerCore * 0.92);
+                            // Evita sangrar hacia el cuello inferior extremo o borde superior del cabello
+                            if (ny3 > cy + ry * 0.95) alpha *= 1 - smoothstep(cy + ry * 0.95, cy + ry * 1.18, ny3);
+
+                            md[i3] = 0;
+                            md[i3 + 1] = 0;
+                            md[i3 + 2] = 0;
+                            md[i3 + 3] = Math.round(clamp(alpha, 0, 1) * 255);
+                        }
+                    }
+                    mctx.putImageData(maskData, 0, 0);
+                    pixelMaskBuilt = true;
+                }
+            } catch (e) {
+                pixelMaskBuilt = false;
+            }
+        }
+
+        // Dibuja la capa "Antes" (piel natural preparada) con suavidad editorial para que armonice con cuello/oreja
+        // sin tornarse grisácea, manteniendo fondo, cabello y ropa 100% intactos en color real.
+        octx.globalCompositeOperation = 'source-over';
+        octx.globalAlpha = 0.68;
+        drawCoverImage(octx, beforeImg, W, H, fx, fy);
+        octx.globalAlpha = 1;
+
+        var featherMask = document.createElement('canvas');
+        featherMask.width = W;
+        featherMask.height = H;
+        var fctx = featherMask.getContext('2d');
+
+        if (pixelMaskBuilt) {
+            if ('filter' in fctx) {
+                fctx.filter = 'blur(' + Math.max(8, Math.round(W * 0.024)) + 'px)';
+            }
+            fctx.drawImage(maskSmall, 0, 0, W, H);
+            if ('filter' in fctx) fctx.filter = 'none';
+        } else {
+            // Fallback suave por óvalo anatómico si CORS impidiera leer píxeles
+            var gcx = W * cx, gcy = H * cy, gr = Math.min(W, H) * 0.34;
+            var grad = fctx.createRadialGradient(gcx, gcy, gr * 0.42, gcx, gcy, gr);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(0.75, 'rgba(0,0,0,0.85)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            fctx.fillStyle = grad;
+            fctx.fillRect(0, 0, W, H);
+        }
+
+        octx.globalCompositeOperation = 'destination-in';
+        octx.drawImage(featherMask, 0, 0);
+        octx.globalCompositeOperation = 'source-over';
+
+        return { canvas: out, cx: cx, cy: cy, rx: rx, ry: ry };
+    }
+
+    // -------------------------------------------------------
     // 9. HERO EDITORIAL INTERACTIVO "ANTES / DESPUÉS" (#home)
     // -------------------------------------------------------
     function splitChars(el) {
@@ -820,7 +991,15 @@
         var stamp = buildBrushStamp(150, 0.85);
         var beforeImg = new Image();
         beforeImg.crossOrigin = 'anonymous';
-        var st = { w: 0, h: 0, dpr: 1, radius: 52, last: null, dragging: false, revealed: false, ready: false, painted: false };
+        var afterProbe = new Image();
+        afterProbe.crossOrigin = 'anonymous';
+        var afterSrc = afterImg ? (afterImg.currentSrc || afterImg.getAttribute('src') || '') : '';
+        var st = {
+            w: 0, h: 0, dpr: 1, radius: 52, last: null, dragging: false,
+            revealed: false, ready: false, painted: false,
+            beforeLoaded: false, afterLoaded: !afterSrc,
+            faceLayer: null, faceCx: 0.5, faceCy: 0.46, faceRx: 0.26, faceRy: 0.30
+        };
 
         function updateToggleLabel() {
             if (!toggleBtn) return;
@@ -834,7 +1013,15 @@
             ctx.globalCompositeOperation = 'source-over';
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             if (st.ready && !st.revealed) {
-                drawCoverImage(ctx, beforeImg, canvas.width, canvas.height, fx, fy);
+                if (!st.faceLayer || st.faceLayer.width !== canvas.width || st.faceLayer.height !== canvas.height) {
+                    var res = buildFaceOnlyLayer(beforeImg, afterProbe.naturalWidth ? afterProbe : null, canvas.width, canvas.height, fx, fy);
+                    st.faceLayer = res.canvas;
+                    st.faceCx = res.cx;
+                    st.faceCy = res.cy;
+                    st.faceRx = res.rx;
+                    st.faceRy = res.ry;
+                }
+                ctx.drawImage(st.faceLayer, 0, 0);
             }
         }
 
@@ -933,7 +1120,7 @@
             addViewListener(window, 'resize', resize);
         }
 
-        // Pincelada demostrativa inicial sobre ojos/pómulos de la novia
+        // Pincelada demostrativa inicial justo sobre ojos y pómulos detectados del rostro
         function playTeaser() {
             if (prefersReduced || st.painted || st.revealed || !st.ready) return;
             var start = performance.now();
@@ -943,24 +1130,42 @@
                 if (st.painted || st.revealed) return;
                 var t = Math.min(1, (now - start) / dur);
                 var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-                var x = st.w * (0.24 + 0.52 * e);
-                var y = st.h * (0.37 + 0.08 * Math.sin(e * Math.PI * 1.5));
-                paintLine(x, y, 0.72);
+                var x = st.w * (st.faceCx - st.faceRx * 0.72 + st.faceRx * 1.44 * e);
+                var y = st.h * (st.faceCy - st.faceRy * 0.12 + st.faceRy * 0.22 * Math.sin(e * Math.PI * 1.5));
+                paintLine(x, y, 0.68);
                 if (t < 1) window.requestAnimationFrame(step);
                 else st.last = null;
             }
             window.requestAnimationFrame(step);
         }
 
-        beforeImg.onload = function () {
+        function tryReady() {
+            if (st.ready || !st.beforeLoaded || !st.afterLoaded) return;
             st.ready = true;
+            st.faceLayer = null;
             resize();
             window.setTimeout(playTeaser, 650);
+        }
+
+        beforeImg.onload = function () {
+            st.beforeLoaded = true;
+            tryReady();
         };
         beforeImg.onerror = function () {
             st.revealed = true;
             updateToggleLabel();
         };
+        if (afterSrc) {
+            afterProbe.onload = function () {
+                st.afterLoaded = true;
+                tryReady();
+            };
+            afterProbe.onerror = function () {
+                st.afterLoaded = true;
+                tryReady();
+            };
+            afterProbe.src = afterSrc;
+        }
         beforeImg.src = beforeSrc;
     }
 
@@ -1220,10 +1425,17 @@
             w: 0, h: 0, dpr: 1, radius: 60,
             last: null, painting: false, dirty: false, raf: 0,
             ready: false, revealed: false, tracked: false,
-            interacted: false, hintPlayed: false, coverageTimer: 0
+            interacted: false, hintPlayed: false, coverageTimer: 0,
+            beforeLoaded: false, afterLoaded: false,
+            faceLayer: null, faceCx: 0.5, faceCy: 0.46, faceRx: 0.26, faceRy: 0.30
         };
 
-        stage.classList.add('is-enhanced');
+        var beforeProbe = new Image();
+        beforeProbe.crossOrigin = 'anonymous';
+        var afterProbe = new Image();
+        afterProbe.crossOrigin = 'anonymous';
+
+        stage.classList.add('is-enhanced', 'is-face-only');
 
         if (!isFinePointer) {
             var hintEl = stage.querySelector('.er-brush__hint');
@@ -1234,6 +1446,21 @@
             if (!state.raf) state.raf = window.requestAnimationFrame(render);
         }
 
+        function ensureFaceLayer() {
+            if (!state.faceLayer || state.faceLayer.width !== canvas.width || state.faceLayer.height !== canvas.height) {
+                var res = buildFaceOnlyLayer(
+                    beforeProbe.naturalWidth ? beforeProbe : beforeImg,
+                    afterProbe.naturalWidth ? afterProbe : null,
+                    canvas.width, canvas.height, focusX, focusY
+                );
+                state.faceLayer = res.canvas;
+                state.faceCx = res.cx;
+                state.faceCy = res.cy;
+                state.faceRx = res.rx;
+                state.faceRy = res.ry;
+            }
+        }
+
         function render() {
             state.raf = 0;
             if (!state.ready || !state.dirty) return;
@@ -1242,13 +1469,17 @@
             var H = canvas.height;
             ctx.globalCompositeOperation = 'source-over';
             ctx.clearRect(0, 0, W, H);
-            drawCoverImage(ctx, afterImg, W, H, focusX, focusY);
-            ctx.globalCompositeOperation = 'destination-in';
-            ctx.drawImage(mask, 0, 0);
-            ctx.globalCompositeOperation = 'source-over';
+            if (!state.fullyFilled) {
+                ensureFaceLayer();
+                ctx.drawImage(state.faceLayer, 0, 0);
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.drawImage(mask, 0, 0);
+                ctx.globalCompositeOperation = 'source-over';
+            }
         }
 
         function fillMask() {
+            state.fullyFilled = true;
             mctx.globalCompositeOperation = 'source-over';
             mctx.fillStyle = '#000';
             mctx.fillRect(0, 0, mask.width, mask.height);
@@ -1318,9 +1549,20 @@
             pctx.clearRect(0, 0, probe.width, probe.height);
             pctx.drawImage(mask, 0, 0, probe.width, probe.height);
             var data = pctx.getImageData(0, 0, probe.width, probe.height).data;
-            var on = 0;
-            for (var i = 3; i < data.length; i += 4) if (data[i] > 140) on++;
-            return on / (data.length / 4);
+            var on = 0, total = 0;
+            for (var py = 0; py < probe.height; py++) {
+                var ny = py / probe.height;
+                for (var px = 0; px < probe.width; px++) {
+                    var nx = px / probe.width;
+                    var ox = (nx - state.faceCx) / Math.max(state.faceRx, 0.15);
+                    var oy = (ny - state.faceCy) / Math.max(state.faceRy, 0.15);
+                    if (ox * ox + oy * oy <= 1.05) {
+                        total++;
+                        if (data[(py * probe.width + px) * 4 + 3] > 140) on++;
+                    }
+                }
+            }
+            return total ? (on / total) : 0;
         }
 
         function queueCoverage() {
@@ -1379,6 +1621,7 @@
 
         function reset() {
             state.revealed = false;
+            state.fullyFilled = false;
             state.last = null;
             stage.classList.remove('is-revealed');
             stage.style.setProperty('--er-coverage', '0');
@@ -1392,6 +1635,7 @@
         function playHint() {
             if (state.hintPlayed || state.interacted || prefersReduced || !state.ready) return;
             state.hintPlayed = true;
+            ensureFaceLayer();
             var start = performance.now();
             var dur = 1450;
             state.last = null;
@@ -1399,9 +1643,9 @@
                 if (state.interacted || state.revealed) return;
                 var t = Math.min(1, (now - start) / dur);
                 var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-                var x = state.w * (0.18 + 0.64 * e);
-                var y = state.h * (0.36 + 0.14 * Math.sin(e * Math.PI * 2));
-                strokeTo(x, y, 0.75, true);
+                var x = state.w * (state.faceCx - state.faceRx * 0.72 + state.faceRx * 1.44 * e);
+                var y = state.h * (state.faceCy - state.faceRy * 0.10 + state.faceRy * 0.24 * Math.sin(e * Math.PI * 1.6));
+                strokeTo(x, y, 0.72, true);
                 if (t < 1) window.requestAnimationFrame(step);
                 else state.last = null;
             }
@@ -1483,18 +1727,31 @@
         }
 
         function onReady() {
-            if (state.ready) return;
+            if (state.ready || !state.beforeLoaded || !state.afterLoaded) return;
             state.ready = true;
+            state.faceLayer = null;
             stage.classList.add('is-ready');
             resize();
             onVisible();
         }
 
-        if (afterImg.complete && afterImg.naturalWidth) {
-            onReady();
+        var bSrc = beforeImg ? (beforeImg.currentSrc || beforeImg.getAttribute('src') || '') : '';
+        var aSrc = afterImg.currentSrc || afterImg.getAttribute('src') || '';
+
+        if (bSrc) {
+            beforeProbe.onload = function () { state.beforeLoaded = true; onReady(); };
+            beforeProbe.onerror = function () { state.beforeLoaded = true; onReady(); };
+            beforeProbe.src = bSrc;
         } else {
-            addViewListener(afterImg, 'load', onReady);
-            addViewListener(afterImg, 'error', function () { stage.classList.add('is-fallback'); });
+            state.beforeLoaded = true;
+        }
+        if (aSrc) {
+            afterProbe.onload = function () { state.afterLoaded = true; onReady(); };
+            afterProbe.onerror = function () { stage.classList.add('is-fallback'); };
+            afterProbe.src = aSrc;
+        } else {
+            state.afterLoaded = true;
+            onReady();
         }
     }
 

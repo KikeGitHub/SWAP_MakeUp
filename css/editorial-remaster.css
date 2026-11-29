@@ -1612,6 +1612,7 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 .er-brush__img--after  { z-index: 1; transition: opacity 0.6s var(--er-ease-out); }
 
 .er-brush__stage.is-enhanced .er-brush__img--after { opacity: 0; }
+.er-brush__stage.is-enhanced.is-face-only .er-brush__img--after { opacity: 1; }
 .er-brush__stage.is-fallback .er-brush__img--after { opacity: 1; }
 
 .er-brush__canvas {
