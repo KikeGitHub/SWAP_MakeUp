@@ -535,101 +535,107 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
     opacity: 0;
 }
 
-/* Comparador Deslizante Antes / Después (línea dorada + manija ◂ ▸ + etiquetas claras) */
-.ma-hero-stage.is-split-compare {
-    cursor: ew-resize;
-    touch-action: pan-y;
-}
-
-.ma-hero-stage.is-split-compare .ma-hero-toggle {
-    display: none;
-}
-
-.ma-compare-divider {
+/* Indicadores claros del pincel interactivo Antes -> Maquillando -> Después · HD */
+.ma-brush-status {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 52%;
-    z-index: 6;
-    width: 44px;
-    margin-left: -22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-}
-
-.ma-compare-line {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 2px;
-    margin-left: -1px;
-    background: linear-gradient(180deg, rgba(243, 220, 138, 0.25) 0%, #F3DC8A 22%, #D4AF37 78%, rgba(243, 220, 138, 0.3) 100%);
-    box-shadow: 0 0 12px rgba(26, 21, 18, 0.65);
-}
-
-.ma-compare-knob {
-    position: absolute;
-    top: 64%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 2;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    background: linear-gradient(145deg, #F6E2A5 0%, #D4AF37 55%, #A67C32 100%);
-    color: #1A1512;
-    font-size: 0.68rem;
-    border: 2px solid rgba(255, 250, 240, 0.92);
-    box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.65), 0 0 0 5px rgba(212, 175, 55, 0.24);
-    transition: transform 0.25s var(--er-ease-out), box-shadow 0.25s ease;
-}
-
-.ma-hero-stage.is-dragging .ma-compare-knob {
-    transform: translate(-50%, -50%) scale(1.1);
-    box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.75), 0 0 0 8px rgba(212, 175, 55, 0.34);
-}
-
-.ma-compare-tag {
-    position: absolute;
+    left: 1rem;
     bottom: 1rem;
     z-index: 6;
-    padding: 0.42rem 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.9rem;
     border-radius: 999px;
+    background: rgba(20, 16, 13, 0.80);
+    border: 1px solid rgba(245, 235, 224, 0.38);
+    color: #FAF6F1;
     font-family: var(--font-primary);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 700;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.11em;
     text-transform: uppercase;
     pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-.ma-compare-tag--before {
-    left: 1rem;
-    background: rgba(20, 16, 13, 0.78);
-    border: 1px solid rgba(245, 235, 224, 0.4);
-    color: #FAF6F1;
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
+    transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
 }
 
-.ma-compare-tag--after {
-    right: 1rem;
+.ma-brush-status__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(245, 235, 224, 0.7);
+    transition: background-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.ma-brush-status.is-active {
+    border-color: rgba(212, 175, 55, 0.7);
+}
+
+.ma-brush-status.is-active .ma-brush-status__dot {
+    background: var(--er-gold);
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.9);
+}
+
+.ma-brush-status.is-after {
     background: linear-gradient(135deg, #F3DC8A, #D4AF37);
-    border: 1px solid rgba(255, 250, 236, 0.85);
+    border-color: rgba(255, 250, 236, 0.88);
     color: #1A1512;
     box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.55);
 }
 
-.ma-compare-tag.is-muted {
-    opacity: 0.22;
+.ma-brush-status.is-after .ma-brush-status__dot {
+    background: #1A1512;
+}
+
+/* Punto guía sutil sobre el pómulo para invitar a pasar la brocha (desaparece al tocar) */
+.ma-brush-guide {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    z-index: 5;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(243, 220, 138, 0.85);
+    background: radial-gradient(circle, rgba(243, 220, 138, 0.28) 0%, rgba(212, 175, 55, 0.04) 68%, transparent 100%);
+    pointer-events: none;
+    animation: maBrushPulse 2.1s ease-in-out infinite;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+@keyframes maBrushPulse {
+    0%, 100% { transform: scale(0.92); opacity: 0.72; }
+    50%      { transform: scale(1.18); opacity: 1; }
+}
+
+.ma-hero-stage.has-painted .ma-brush-guide,
+.ma-hero-stage.is-revealed .ma-brush-guide {
+    opacity: 0;
+    animation: none;
+}
+
+/* Barra de progreso dorada muy fina al borde inferior del retrato */
+.ma-brush-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 7;
+    height: 3px;
+    background: rgba(255, 248, 232, 0.14);
+    pointer-events: none;
+}
+
+.ma-brush-progress__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--er-copper), #F3DC8A, var(--er-gold));
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    transition: transform 0.22s var(--er-ease-out);
 }
 
 .ma-hero-toggle {

@@ -887,10 +887,10 @@
             }
         }
 
-        // Dibuja la capa "Antes" (piel natural preparada) con contraste claro frente al look HD terminado,
+        // Dibuja la capa "Antes" (piel natural sin maquillar) con contraste claro frente al look HD terminado,
         // manteniendo fondo, planta, cabello y ropa 100% intactos en color real.
         octx.globalCompositeOperation = 'source-over';
-        octx.globalAlpha = 0.80;
+        octx.globalAlpha = 0.88;
         drawCoverImage(octx, beforeImg, W, H, fx, fy);
         octx.globalAlpha = 1;
 
@@ -968,6 +968,7 @@
     function initHeroCanvas(hero) {
         var stage = hero.querySelector('.ma-hero-stage');
         var canvas = stage && stage.querySelector('.ma-hero-canvas');
+        var toggleBtn = stage && stage.querySelector('[data-ma-hero-toggle]');
         if (!stage || !canvas || !canvas.getContext) return;
 
         var beforeSrc = stage.getAttribute('data-before-src');
@@ -982,78 +983,108 @@
         var afterImg = stage.querySelector('.ma-hero-stage__after');
         if (afterImg) afterImg.style.objectPosition = (fx * 100) + '% ' + (fy * 100) + '%';
 
-        // Transforma .ma-hero-stage en un comparador claro e intuitivo Antes / Después (solo rostro)
-        stage.classList.add('is-split-compare');
-
+        // Pill superior clara de invitación a maquillar con la brocha
         var pill = stage.querySelector('.ma-hero-stage__pill');
         if (pill) {
-            pill.innerHTML = '<i class="fas fa-arrows-left-right" aria-hidden="true"></i> Desliza · Antes / Después';
+            pill.innerHTML = isFinePointer
+                ? '<i class="fas fa-paintbrush" aria-hidden="true"></i> Pasa la brocha para maquillar'
+                : '<i class="fas fa-paintbrush" aria-hidden="true"></i> Desliza tu dedo para maquillar';
         }
 
-        // Inyecta línea divisora dorada, manija ◂ ▸ y etiquetas limpias ANTES / DESPUÉS
-        var divider = stage.querySelector('.ma-compare-divider');
-        if (!divider) {
-            divider = document.createElement('div');
-            divider.className = 'ma-compare-divider';
-            divider.setAttribute('role', 'slider');
-            divider.setAttribute('tabindex', '0');
-            divider.setAttribute('aria-label', 'Desliza para comparar Antes y Después del maquillaje');
-            divider.setAttribute('aria-valuemin', '0');
-            divider.setAttribute('aria-valuemax', '100');
-            divider.setAttribute('aria-valuenow', '50');
-            divider.innerHTML = '<span class="ma-compare-line" aria-hidden="true"></span><span class="ma-compare-knob" aria-hidden="true"><i class="fas fa-chevron-left"></i><i class="fas fa-chevron-right"></i></span>';
-            stage.appendChild(divider);
+        // Indicador vivo de estado en esquina inferior izquierda: ANTES -> MAQUILLANDO % -> DESPUÉS · HD
+        var statusBadge = stage.querySelector('.ma-brush-status');
+        if (!statusBadge) {
+            statusBadge = document.createElement('span');
+            statusBadge.className = 'ma-brush-status';
+            statusBadge.innerHTML = '<span class="ma-brush-status__dot" aria-hidden="true"></span><span class="ma-brush-status__text">Antes · Sin maquillaje</span>';
+            stage.appendChild(statusBadge);
+        }
+        var statusText = statusBadge.querySelector('.ma-brush-status__text');
+
+        // Punto guía pulsante sobre la mejilla (desaparece en cuanto el usuario pasa la brocha)
+        var guideDot = stage.querySelector('.ma-brush-guide');
+        if (!guideDot) {
+            guideDot = document.createElement('span');
+            guideDot.className = 'ma-brush-guide';
+            guideDot.setAttribute('aria-hidden', 'true');
+            stage.appendChild(guideDot);
         }
 
-        var tagBefore = stage.querySelector('.ma-compare-tag--before');
-        if (!tagBefore) {
-            tagBefore = document.createElement('span');
-            tagBefore.className = 'ma-compare-tag ma-compare-tag--before';
-            tagBefore.textContent = 'Antes';
-            stage.appendChild(tagBefore);
+        // Barra fina dorada de progreso al borde inferior
+        var progressFill = stage.querySelector('.ma-brush-progress__fill');
+        if (!progressFill) {
+            var prog = document.createElement('span');
+            prog.className = 'ma-brush-progress';
+            prog.setAttribute('aria-hidden', 'true');
+            progressFill = document.createElement('span');
+            progressFill.className = 'ma-brush-progress__fill';
+            prog.appendChild(progressFill);
+            stage.appendChild(prog);
         }
 
-        var tagAfter = stage.querySelector('.ma-compare-tag--after');
-        if (!tagAfter) {
-            tagAfter = document.createElement('span');
-            tagAfter.className = 'ma-compare-tag ma-compare-tag--after';
-            tagAfter.textContent = 'Después · HD';
-            stage.appendChild(tagAfter);
-        }
-
+        var stamp = buildBrushStamp(150, 0.88);
         var beforeImg = new Image();
         beforeImg.crossOrigin = 'anonymous';
         var afterProbe = new Image();
         afterProbe.crossOrigin = 'anonymous';
         var afterSrc = afterImg ? (afterImg.currentSrc || afterImg.getAttribute('src') || '') : '';
+
+        // Sonda ligera para medir % real del rostro maquillado (sin contar el fondo)
+        var probe = document.createElement('canvas');
+        probe.width = 44;
+        probe.height = 55;
+        var pctx = probe.getContext('2d', { willReadFrequently: true });
+
         var st = {
-            w: 0, h: 0, dpr: 1, pos: 0.52,
-            dragging: false, ready: false, interacted: false,
+            w: 0, h: 0, dpr: 1, radius: 52, last: null, dragging: false,
+            revealed: false, ready: false, painted: false,
             beforeLoaded: false, afterLoaded: !afterSrc,
-            faceLayer: null
+            faceLayer: null, faceCx: 0.5, faceCy: 0.48, faceRx: 0.26, faceRy: 0.30,
+            coverage: 0, covTimer: 0
         };
 
-        function applySplit(pos) {
-            st.pos = clamp(pos, 0.04, 0.96);
-            var pct = st.pos * 100;
-            var rightInset = (100 - pct).toFixed(2) + '%';
-            canvas.style.clipPath = 'inset(0 ' + rightInset + ' 0 0)';
-            canvas.style.webkitClipPath = 'inset(0 ' + rightInset + ' 0 0)';
-            divider.style.left = pct.toFixed(2) + '%';
-            divider.setAttribute('aria-valuenow', String(Math.round(pct)));
-            tagBefore.classList.toggle('is-muted', st.pos < 0.22);
-            tagAfter.classList.toggle('is-muted', st.pos > 0.78);
+        function updateUI() {
+            if (toggleBtn) {
+                var span = toggleBtn.querySelector('span');
+                var icon = toggleBtn.querySelector('i');
+                if (span) span.textContent = st.revealed ? 'Maquillar de nuevo' : 'Ver Después';
+                if (icon) icon.className = st.revealed ? 'fas fa-paintbrush' : 'fas fa-wand-magic-sparkles';
+            }
+            if (statusText) {
+                if (st.revealed) {
+                    statusText.textContent = 'Después · Look HD';
+                } else if (st.coverage >= 0.08) {
+                    statusText.textContent = 'Maquillando · ' + Math.min(99, Math.round(st.coverage * 100)) + '%';
+                } else {
+                    statusText.textContent = 'Antes · Piel natural';
+                }
+            }
+            statusBadge.classList.toggle('is-after', st.revealed);
+            statusBadge.classList.toggle('is-active', !st.revealed && st.coverage >= 0.08);
+            stage.classList.toggle('is-revealed', st.revealed);
+            if (progressFill) {
+                progressFill.style.transform = 'scaleX(' + (st.revealed ? 1 : clamp(st.coverage, 0, 1)).toFixed(3) + ')';
+            }
         }
 
-        function drawFaceBefore() {
+        function fillBefore() {
             ctx.globalCompositeOperation = 'source-over';
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (!st.ready) return;
-            if (!st.faceLayer || st.faceLayer.width !== canvas.width || st.faceLayer.height !== canvas.height) {
-                var res = buildFaceOnlyLayer(beforeImg, afterProbe.naturalWidth ? afterProbe : null, canvas.width, canvas.height, fx, fy);
-                st.faceLayer = res.canvas;
+            if (st.ready && !st.revealed) {
+                if (!st.faceLayer || st.faceLayer.width !== canvas.width || st.faceLayer.height !== canvas.height) {
+                    var res = buildFaceOnlyLayer(beforeImg, afterProbe.naturalWidth ? afterProbe : null, canvas.width, canvas.height, fx, fy);
+                    st.faceLayer = res.canvas;
+                    st.faceCx = res.cx;
+                    st.faceCy = res.cy;
+                    st.faceRx = res.rx;
+                    st.faceRy = res.ry;
+                    // Coloca el punto guía justo sobre el pómulo detectado del rostro
+                    guideDot.style.left = (st.faceCx * 100).toFixed(1) + '%';
+                    guideDot.style.top = (clamp(st.faceCy + st.faceRy * 0.06, 0.25, 0.72) * 100).toFixed(1) + '%';
+                }
+                ctx.drawImage(st.faceLayer, 0, 0);
             }
-            ctx.drawImage(st.faceLayer, 0, 0);
+            updateUI();
         }
 
         function resize(force) {
@@ -1065,73 +1096,153 @@
             st.w = w;
             st.h = h;
             st.dpr = dpr;
+            st.radius = clamp(w * 0.115, 36, 74);
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             st.faceLayer = null;
-            drawFaceBefore();
-            applySplit(st.pos);
+            fillBefore();
         }
 
-        function updateFromPointer(e) {
+        function measureFaceCoverage() {
+            if (!st.faceLayer) return 0;
+            pctx.clearRect(0, 0, probe.width, probe.height);
+            pctx.drawImage(canvas, 0, 0, probe.width, probe.height);
+            var cur = pctx.getImageData(0, 0, probe.width, probe.height).data;
+            pctx.clearRect(0, 0, probe.width, probe.height);
+            pctx.drawImage(st.faceLayer, 0, 0, probe.width, probe.height);
+            var orig = pctx.getImageData(0, 0, probe.width, probe.height).data;
+
+            var origSum = 0, curSum = 0;
+            for (var i = 3; i < orig.length; i += 4) {
+                if (orig[i] > 45) {
+                    origSum += orig[i];
+                    curSum += cur[i];
+                }
+            }
+            if (!origSum) return 0;
+            return clamp(1 - (curSum / origSum), 0, 1);
+        }
+
+        function completeReveal() {
+            if (st.revealed) return;
+            st.revealed = true;
+            st.coverage = 1;
+            st.painted = true;
+            stage.classList.add('has-painted');
+            if (hasGSAP && !prefersReduced) {
+                gsap.to(canvas, {
+                    opacity: 0,
+                    duration: 0.48,
+                    ease: 'power2.out',
+                    onComplete: function () {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        canvas.style.opacity = '1';
+                    }
+                });
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            if (shimmerController) {
+                var r = stage.getBoundingClientRect();
+                shimmerController.spawn(r.left + r.width * st.faceCx, r.top + r.height * st.faceCy, 18, true, [243, 220, 138]);
+            }
+            updateUI();
+        }
+
+        function queueCoverage() {
+            if (st.covTimer || st.revealed) return;
+            st.covTimer = window.setTimeout(function () {
+                st.covTimer = 0;
+                st.coverage = measureFaceCoverage();
+                if (st.coverage >= 0.72) {
+                    completeReveal();
+                } else {
+                    updateUI();
+                }
+            }, 160);
+        }
+
+        function eraseAt(x, y, rad) {
+            var d = st.dpr;
+            var sz = rad * 2 * d;
+            ctx.save();
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.translate(x * d, y * d);
+            ctx.rotate(Math.random() * Math.PI * 2);
+            ctx.drawImage(stamp, -sz / 2, -sz / 2, sz, sz);
+            ctx.restore();
+        }
+
+        function paintLine(x, y, scale) {
+            if (!st.ready || st.revealed) return;
+            var rad = st.radius * (scale || 1);
+            if (!st.last) {
+                eraseAt(x, y, rad);
+            } else {
+                var dx = x - st.last.x;
+                var dy = y - st.last.y;
+                var dist = Math.sqrt(dx * dx + dy * dy);
+                var step = Math.max(3, rad * 0.22);
+                var steps = Math.min(240, Math.ceil(dist / step));
+                for (var i = 1; i <= steps; i++) {
+                    eraseAt(st.last.x + (dx * i) / steps, st.last.y + (dy * i) / steps, rad);
+                }
+            }
+            st.last = { x: x, y: y };
+            queueCoverage();
+        }
+
+        function pointFromEvent(e) {
             var r = stage.getBoundingClientRect();
-            var ratio = (e.clientX - r.left) / Math.max(r.width, 1);
-            if (!st.interacted) {
-                st.interacted = true;
+            return { x: e.clientX - r.left, y: e.clientY - r.top };
+        }
+
+        function onPaint(e) {
+            if (!st.ready || st.revealed) return;
+            if (!st.painted) {
+                st.painted = true;
                 stage.classList.add('has-painted');
             }
-            applySplit(ratio);
+            var p = pointFromEvent(e);
+            paintLine(p.x, p.y, 1);
         }
 
+        addViewListener(stage, 'pointerenter', function () { st.last = null; });
+        addViewListener(stage, 'pointerleave', function () { st.last = null; st.dragging = false; });
         addViewListener(stage, 'pointerdown', function (e) {
             if (e.target && e.target.closest && e.target.closest('[data-ma-hero-toggle]')) return;
             st.dragging = true;
-            stage.classList.add('is-dragging');
-            if (stage.setPointerCapture && e.pointerId != null) {
-                try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-            }
-            updateFromPointer(e);
+            st.last = null;
+            onPaint(e);
         });
         addViewListener(stage, 'pointermove', function (e) {
-            if (!st.dragging) return;
-            updateFromPointer(e);
+            if (e.pointerType === 'mouse' || st.dragging) onPaint(e);
         });
-        addViewListener(window, 'pointerup', function () {
-            if (!st.dragging) return;
-            st.dragging = false;
-            stage.classList.remove('is-dragging');
-        });
-        addViewListener(stage, 'pointercancel', function () {
-            st.dragging = false;
-            stage.classList.remove('is-dragging');
-        });
+        addViewListener(window, 'pointerup', function () { st.dragging = false; st.last = null; });
 
-        // Soporte de teclado accesible en la manija
-        addViewListener(divider, 'keydown', function (e) {
-            if (e.key === 'ArrowLeft') { e.preventDefault(); st.interacted = true; applySplit(st.pos - 0.08); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); st.interacted = true; applySplit(st.pos + 0.08); }
-        });
+        if (toggleBtn) {
+            addViewListener(toggleBtn, 'click', function (e) {
+                e.stopPropagation();
+                if (!st.revealed) {
+                    completeReveal();
+                } else {
+                    st.revealed = false;
+                    st.painted = false;
+                    st.coverage = 0;
+                    st.last = null;
+                    canvas.style.opacity = '1';
+                    stage.classList.remove('has-painted', 'is-revealed');
+                    fillBefore();
+                }
+            });
+        }
 
         if ('ResizeObserver' in window) {
-            var ro = new ResizeObserver(function () { resize(); });
+            var ro = new ResizeObserver(function () { resize(false); });
             ro.observe(stage);
             trackObserver(ro);
         } else {
-            addViewListener(window, 'resize', resize);
-        }
-
-        // Pequeño vaivén demostrativo al cargar (52% -> 34% -> 54%) para evidenciar al instante que es deslizable
-        function playTeaser() {
-            if (prefersReduced || st.interacted || !st.ready) return;
-            var proxy = { p: st.pos };
-            if (hasGSAP) {
-                gsap.timeline({
-                    onUpdate: function () {
-                        if (!st.interacted) applySplit(proxy.p);
-                    }
-                })
-                .to(proxy, { p: 0.34, duration: 0.65, ease: 'power2.inOut' })
-                .to(proxy, { p: 0.56, duration: 0.75, ease: 'power2.inOut' });
-            }
+            addViewListener(window, 'resize', function () { resize(false); });
         }
 
         function tryReady() {
@@ -1139,8 +1250,6 @@
             st.ready = true;
             st.faceLayer = null;
             resize(true);
-            applySplit(0.52);
-            window.setTimeout(playTeaser, 700);
         }
 
         beforeImg.onload = function () {
@@ -1148,7 +1257,8 @@
             tryReady();
         };
         beforeImg.onerror = function () {
-            applySplit(0.04);
+            st.revealed = true;
+            updateUI();
         };
         if (afterSrc) {
             afterProbe.onload = function () {
