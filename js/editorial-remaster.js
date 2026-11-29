@@ -134,10 +134,15 @@
     // 1. Bucle RAF Unificado (Lenis + Silk BG + Shimmer)
     // -------------------------------------------------------
     var rafCallbacks = [];
+    var viewFrameCallbacks = [];
     var unifiedStarted = false;
 
     function registerFrame(fn) {
         rafCallbacks.push(fn);
+    }
+
+    function registerViewFrame(fn) {
+        viewFrameCallbacks.push(fn);
     }
 
     function startUnifiedTicker() {
@@ -151,6 +156,9 @@
             if (lenis) lenis.raf(nowMs);
             for (var i = 0; i < rafCallbacks.length; i++) {
                 rafCallbacks[i](nowMs, dt);
+            }
+            for (var j = 0; j < viewFrameCallbacks.length; j++) {
+                viewFrameCallbacks[j](nowMs, dt);
             }
         }
 
@@ -198,23 +206,48 @@
     function initAnchors() {
         document.addEventListener('click', function (e) {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            var link = e.target.closest && e.target.closest('a[href^="#"]');
-            if (!link) return;
-            var hash = link.getAttribute('href');
-            if (!hash || hash.length < 2) return;
+            var link = e.target.closest && e.target.closest('a[href]');
+            if (!link || link.target === '_blank') return;
 
+            var rawHref = link.getAttribute('href') || '';
+            if (!rawHref || rawHref.indexOf('mailto:') === 0 || rawHref.indexOf('tel:') === 0) return;
+
+            var hash = '';
+            var isSamePage = false;
+            if (rawHref.charAt(0) === '#') {
+                hash = rawHref;
+                isSamePage = true;
+            } else if (link.origin === window.location.origin && link.hash && link.hash.length > 1) {
+                hash = link.hash;
+                isSamePage = (link.pathname.replace(/\/index\.html$/, '/') === window.location.pathname.replace(/\/index\.html$/, '/'));
+            } else {
+                return;
+            }
+
+            if (!hash || hash.length < 2) return;
             var targetId;
             try { targetId = decodeURIComponent(hash.slice(1)); } catch (err) { return; }
             var target = document.getElementById(targetId);
 
-            // Si estamos en una vista de zona SPA y pulsan un ancla del Home, volvemos al Home
-            if (!target && taxiInstance && document.querySelector('[data-taxi-view="zone"]')) {
+            // Cierra el menú móvil si estaba abierto
+            var navMenu = document.getElementById('navMenu');
+            var navToggle = document.getElementById('navToggle');
+            if (navMenu && navMenu.classList.contains('active')) {
+                navMenu.classList.remove('active');
+                if (navToggle) navToggle.classList.remove('active');
+            }
+
+            // Enlace con #ancla hacia otra vista (ej. desde una zona hacia index.html#services)
+            if ((!isSamePage || !target) && taxiInstance) {
+                var destBase = rawHref.charAt(0) === '#'
+                    ? (window.__maHomeUrl || '../index.html')
+                    : link.href.split('#')[0];
                 e.preventDefault();
                 window.__maPendingHash = '#' + targetId;
-                taxiInstance.navigateTo(window.__maHomeUrl || '../index.html');
+                taxiInstance.navigateTo(destBase);
                 return;
             }
-            if (!target || !lenis) return;
+            if (!target) return;
 
             e.preventDefault();
             erScrollTo(target);
@@ -562,7 +595,7 @@
 
         // Estados interactivos delegados (sobreviven a transiciones SPA de Taxi.js)
         var PAINT_SEL = '.ma-hero-stage, .er-brush__stage';
-        var HOVER_SEL = 'a, button, .service-card, .service-area-card, .gallery-item, .faq-question, summary';
+        var HOVER_SEL = 'a, button, .service-card, .service-area-card, .gallery-item, .faq-question, summary, .ma-zone-nav-card, .ma-atlas-card, .ma-zone-swatch, .ma-palette-pan, .ma-zone-look';
 
         document.addEventListener('pointerover', function (e) {
             var t = e.target;
@@ -1593,6 +1626,97 @@
     }
 
     // -------------------------------------------------------
+    // 13B. Polvo Dorado Bokeh Macro (#brush-reveal y .ma-zone-brush)
+    // -------------------------------------------------------
+    function initMacroBackdrop(scope) {
+        if (prefersReduced) return;
+        var rootScope = scope || document;
+        var canvas = rootScope.querySelector('#ma-macro-shimmer-bg, .ma-macro-canvas');
+        if (!canvas || !canvas.getContext) return;
+        var container = canvas.parentElement || rootScope;
+
+        var ctx = canvas.getContext('2d');
+        var w = 0, h = 0, dpr = 1, visible = true;
+        var COUNT = window.innerWidth < 768 ? 18 : 34;
+        var motes = [];
+        var TONES = [
+            [212, 175, 55],
+            [243, 220, 138],
+            [230, 201, 148],
+            [255, 248, 232]
+        ];
+
+        function resetMote(m, randomY) {
+            m.x = Math.random() * Math.max(w, 1);
+            m.y = randomY ? Math.random() * Math.max(h, 1) : -12;
+            m.r = 1.2 + Math.random() * 4.4;
+            m.vy = 10 + Math.random() * 24;
+            m.vx = (Math.random() - 0.5) * 14;
+            m.phase = Math.random() * Math.PI * 2;
+            m.alpha = 0.14 + Math.random() * 0.34;
+            m.col = TONES[Math.floor(Math.random() * TONES.length)];
+        }
+
+        function resize() {
+            var r = container.getBoundingClientRect();
+            w = Math.max(1, Math.round(r.width));
+            h = Math.max(1, Math.round(r.height));
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (!motes.length) {
+                for (var i = 0; i < COUNT; i++) {
+                    var m = {};
+                    resetMote(m, true);
+                    motes.push(m);
+                }
+            }
+        }
+        resize();
+
+        if ('ResizeObserver' in window) {
+            var ro = new ResizeObserver(resize);
+            ro.observe(container);
+            trackObserver(ro);
+        } else {
+            addViewListener(window, 'resize', resize);
+        }
+
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (entries) {
+                visible = !!(entries[0] && entries[0].isIntersecting);
+            }, { rootMargin: '120px 0px' });
+            io.observe(container);
+            trackObserver(io);
+        }
+
+        registerViewFrame(function (now, dt) {
+            if (document.hidden || !visible || !w || !h) return;
+            ctx.clearRect(0, 0, w, h);
+            for (var i = 0; i < motes.length; i++) {
+                var m = motes[i];
+                m.phase += dt * 1.4;
+                m.x += (m.vx + Math.sin(m.phase) * 8) * dt;
+                m.y += m.vy * dt;
+                if (m.y > h + 16) resetMote(m, false);
+                if (m.x < -16) m.x = w + 12;
+                if (m.x > w + 16) m.x = -12;
+
+                var twinkle = m.alpha * (0.65 + 0.35 * Math.sin(m.phase * 1.8));
+                var c = m.col;
+                var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 2.4);
+                grad.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + twinkle.toFixed(3) + ')');
+                grad.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r * 2.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+    }
+
+    // -------------------------------------------------------
     // 13C. Paleta Cosmética Interactiva en #services
     // -------------------------------------------------------
     function initPaletteSwatches(scope) {
@@ -1788,8 +1912,11 @@
         }
     }
 
-    function rebindZoneInteractive(scope) {
+    function initZoneView(scope) {
+        releasePreload();
         var zone = scope.getAttribute('data-zone-slug') || 'zona';
+
+        // 1) Tracking original data-zone-contact (preservado al 100%)
         toArray(scope.querySelectorAll('a[data-zone-contact]')).forEach(function (link) {
             addViewListener(link, 'click', function () {
                 var label = link.getAttribute('data-zone-contact') || 'whatsapp_click';
@@ -1797,6 +1924,44 @@
                 sendGa4('contact_from_' + zone, { method: 'whatsapp', source: 'zona_page', link_label: label });
             });
         });
+
+        // 2) Lienzo interactivo Antes/Después de la zona (reutiliza motor destination-out)
+        var brushSection = scope.querySelector('.ma-zone-brush');
+        if (brushSection) {
+            initHeroCanvas(brushSection);
+            initMacroBackdrop(brushSection);
+        }
+
+        // 3) Swatches interactivos de pigmentos sugeridos para el destino
+        toArray(scope.querySelectorAll('.ma-zone-swatch')).forEach(function (sw) {
+            var burst = function () {
+                var rgbAttr = sw.getAttribute('data-rgb');
+                if (shimmerController && rgbAttr) {
+                    var rgb = rgbAttr.split(',').map(Number);
+                    var r = sw.getBoundingClientRect();
+                    shimmerController.spawn(r.left + r.width / 2, r.top + r.height / 2, 12, true, rgb);
+                }
+            };
+            addViewListener(sw, 'mouseenter', burst);
+            addViewListener(sw, 'click', burst);
+        });
+
+        // 4) Animación cinética del Hero de Zona + botones magnéticos
+        if (hasGSAP && !prefersReduced) {
+            var title = scope.querySelector('.ma-zone-title');
+            var chars = splitChars(title);
+            var POLY_HIDDEN = 'polygon(0 100%, 100% 100%, 100% 100%, 0 100%)';
+            var POLY_SHOWN  = 'polygon(0 0, 100% 0, 100% 100%, 0 100%)';
+            var tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+            if (chars.length) {
+                tl.fromTo(chars, { yPercent: 110, clipPath: POLY_HIDDEN }, { yPercent: 0, clipPath: POLY_SHOWN, duration: 0.85, stagger: 0.012, clearProps: 'clipPath' }, 0.05);
+            }
+            var arch = scope.querySelector('.ma-zone-arch');
+            if (arch) {
+                tl.fromTo(arch, { scale: 1.05, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 1.15, clearProps: 'transform,opacity,visibility' }, 0.15);
+            }
+            initMagnetic(toArray(scope.querySelectorAll('.ma-zone-actions .btn')));
+        }
     }
 
     // -------------------------------------------------------
@@ -1811,6 +1976,7 @@
             try { obs.disconnect(); } catch (e) { /* noop */ }
         });
         viewResizeObservers = [];
+        viewFrameCallbacks = [];
 
         if (activeMM) {
             activeMM.revert();
@@ -1845,8 +2011,8 @@
             safe('contact', function () { initContact(viewEl); });
             if (isSpaEntry) safe('rebindHome', function () { rebindHomeInteractive(viewEl); });
         } else {
-            releasePreload();
-            safe('rebindZone', function () { rebindZoneInteractive(viewEl); });
+            safe('zoneView', function () { initZoneView(viewEl); });
+            safe('reveals', function () { initReveals(viewEl); });
         }
 
         // Las atmósferas se registran DESPUÉS de crear los pins (#ritual y #gallery)
@@ -1867,7 +2033,16 @@
         if (!lib || !lib.Core || !lib.Transition) return;
         if (!document.querySelector('[data-taxi]')) return;
 
-        window.__maHomeUrl = window.location.href.split('#')[0];
+        var initialView = document.querySelector('[data-taxi-view]');
+        var isInitialZone = !!(initialView && initialView.getAttribute('data-taxi-view') === 'zone');
+        window.__maHomeUrl = isInitialZone
+            ? new URL('../index.html', window.location.href).href
+            : window.location.href.split('#')[0];
+
+        // Congela rutas relativas del shell persistente (#navbar) para sobrevivir a cualquier profundidad de carpeta en SPA
+        toArray(document.querySelectorAll('#navbar a[href]:not([href^="#"]):not([target="_blank"])')).forEach(function (a) {
+            a.setAttribute('href', a.href);
+        });
 
         var overlay = document.getElementById('maPageTransition');
         var layerGold = overlay && overlay.querySelector('.ma-transition-layer--gold');

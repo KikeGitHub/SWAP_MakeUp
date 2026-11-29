@@ -572,7 +572,7 @@
     // KEYBOARD NAVIGATION FOR MODAL
     // ===================================
     function handleKeyPress(e) {
-        if (!modal.classList.contains('active')) return;
+        if (!modal || !modal.classList.contains('active')) return;
         
         switch(e.key) {
             case 'Escape':
@@ -905,11 +905,13 @@
         }
         
         // Close modal on background click
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                closeModal();
-            }
-        });
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+        }
         
         // Keyboard navigation
         document.addEventListener('keydown', handleKeyPress);
