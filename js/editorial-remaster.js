@@ -38,11 +38,11 @@
     var taxiInstance = null;
 
     var ATMO_PALETTE = {
-        ivory:     { bg: '#FAF6F1', ribbons: ['rgba(230,201,148,0.34)', 'rgba(243,231,217,0.45)', 'rgba(212,175,55,0.16)'] },
-        champagne: { bg: '#F3E7D9', ribbons: ['rgba(212,175,55,0.22)', 'rgba(166,124,82,0.18)', 'rgba(255,250,242,0.42)'] },
-        rose:      { bg: '#EFE0D6', ribbons: ['rgba(217,164,150,0.26)', 'rgba(212,175,55,0.18)', 'rgba(250,240,234,0.42)'] },
-        espresso:  { bg: '#1A1512', ribbons: ['rgba(212,175,55,0.24)', 'rgba(166,124,82,0.22)', 'rgba(230,201,148,0.14)'] },
-        pearl:     { bg: '#FFFFFF', ribbons: ['rgba(243,231,217,0.52)', 'rgba(212,175,55,0.16)', 'rgba(230,201,148,0.28)'] }
+        ivory:     { bg: '#FAF6F1', gl: [[0.98, 0.96, 0.94], [0.95, 0.90, 0.84], [0.85, 0.72, 0.42]], ribbons: ['rgba(230,201,148,0.34)', 'rgba(243,231,217,0.45)', 'rgba(212,175,55,0.16)'] },
+        champagne: { bg: '#F3E7D9', gl: [[0.95, 0.90, 0.85], [0.89, 0.80, 0.70], [0.83, 0.68, 0.22]], ribbons: ['rgba(212,175,55,0.22)', 'rgba(166,124,82,0.18)', 'rgba(255,250,242,0.42)'] },
+        rose:      { bg: '#EFE0D6', gl: [[0.94, 0.88, 0.84], [0.88, 0.76, 0.72], [0.84, 0.67, 0.34]], ribbons: ['rgba(217,164,150,0.26)', 'rgba(212,175,55,0.18)', 'rgba(250,240,234,0.42)'] },
+        espresso:  { bg: '#1A1512', gl: [[0.10, 0.08, 0.07], [0.18, 0.13, 0.10], [0.83, 0.69, 0.22]], ribbons: ['rgba(212,175,55,0.24)', 'rgba(166,124,82,0.22)', 'rgba(230,201,148,0.14)'] },
+        pearl:     { bg: '#FFFFFF', gl: [[1.00, 0.99, 0.98], [0.96, 0.92, 0.87], [0.86, 0.74, 0.45]], ribbons: ['rgba(243,231,217,0.52)', 'rgba(212,175,55,0.16)', 'rgba(230,201,148,0.28)'] }
     };
 
     // -------------------------------------------------------
@@ -222,11 +222,138 @@
     }
 
     // -------------------------------------------------------
-    // 3. Textura de Satín Líquido (#ma-silk-bg)
+    // 3. Shader WebGL de Satín Líquido Cosmético (#ma-silk-bg)
+    //    con fallback automático a Canvas 2D
     // -------------------------------------------------------
+    function initSilkWebGL(canvas) {
+        var gl = null;
+        try {
+            gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' })
+              || canvas.getContext('experimental-webgl', { alpha: true, antialias: false });
+        } catch (e) { gl = null; }
+        if (!gl) return null;
+
+        var vsSrc = 'attribute vec2 aPos;void main(){gl_Position=vec4(aPos,0.0,1.0);}';
+        var fsSrc = [
+            'precision mediump float;',
+            'uniform vec2 uRes;',
+            'uniform vec2 uMouse;',
+            'uniform float uTime;',
+            'uniform float uVel;',
+            'uniform vec3 uColA;',
+            'uniform vec3 uColB;',
+            'uniform vec3 uAccent;',
+            'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+            'float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
+            'return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}',
+            'float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.02;a*=0.5;}return v;}',
+            'void main(){',
+            '  vec2 uv=gl_FragCoord.xy/uRes;',
+            '  vec2 p=(uv-0.5)*vec2(uRes.x/max(uRes.y,1.0),1.0);',
+            '  float md=length(uv-uMouse);',
+            '  vec2 warp=vec2(fbm(p*2.1+vec2(uTime*0.14,uTime*0.09)),fbm(p*2.1+vec2(-uTime*0.11,uTime*0.13)+3.1));',
+            '  float silk=fbm(p*2.6+warp*(1.35+uVel*0.18)+exp(-md*3.2)*0.45);',
+            '  float sheen=smoothstep(0.58,0.88,silk);',
+            '  vec3 col=mix(uColA,uColB,smoothstep(0.22,0.78,silk));',
+            '  col=mix(col,uAccent,sheen*0.42+exp(-md*4.2)*0.16);',
+            '  gl_FragColor=vec4(col,0.92);',
+            '}'
+        ].join('\n');
+
+        function compile(type, src) {
+            var s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+            return s;
+        }
+        var vs = compile(gl.VERTEX_SHADER, vsSrc);
+        var fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+        if (!vs || !fs) return null;
+
+        var prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+        gl.useProgram(prog);
+
+        var buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        var loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        var uRes = gl.getUniformLocation(prog, 'uRes');
+        var uMouse = gl.getUniformLocation(prog, 'uMouse');
+        var uTime = gl.getUniformLocation(prog, 'uTime');
+        var uVel = gl.getUniformLocation(prog, 'uVel');
+        var uColA = gl.getUniformLocation(prog, 'uColA');
+        var uColB = gl.getUniformLocation(prog, 'uColB');
+        var uAccent = gl.getUniformLocation(prog, 'uAccent');
+
+        var tMouse = { x: 0.5, y: 0.5 }, cMouse = { x: 0.5, y: 0.5 };
+        var curA = [0.98, 0.96, 0.94], curB = [0.95, 0.90, 0.84], curC = [0.85, 0.72, 0.42];
+        var phase = 0, smoothVel = 0;
+
+        window.addEventListener('pointermove', function (e) {
+            tMouse.x = e.clientX / Math.max(window.innerWidth, 1);
+            tMouse.y = 1 - (e.clientY / Math.max(window.innerHeight, 1));
+        }, { passive: true });
+
+        function resize() {
+            var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+            canvas.width = Math.max(1, Math.round(window.innerWidth * dpr * 0.65));
+            canvas.height = Math.max(1, Math.round(window.innerHeight * dpr * 0.65));
+            gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+
+        function lerp3(curr, target, k) {
+            curr[0] += (target[0] - curr[0]) * k;
+            curr[1] += (target[1] - curr[1]) * k;
+            curr[2] += (target[2] - curr[2]) * k;
+        }
+
+        registerFrame(function (now, dt) {
+            if (document.hidden || !canvas.width || !canvas.height) return;
+            var rawVel = (lenis && typeof lenis.velocity === 'number') ? Math.abs(lenis.velocity) : 0;
+            smoothVel += (Math.min(18, rawVel) - smoothVel) * 0.06;
+            phase += dt * (0.85 + smoothVel * 0.08);
+            cMouse.x += (tMouse.x - cMouse.x) * 0.05;
+            cMouse.y += (tMouse.y - cMouse.y) * 0.05;
+
+            var isDark = root.getAttribute('data-theme') === 'dark';
+            var pal = isDark ? ATMO_PALETTE.espresso : (ATMO_PALETTE[currentAtmo] || ATMO_PALETTE.ivory);
+            lerp3(curA, pal.gl[0], 0.05);
+            lerp3(curB, pal.gl[1], 0.05);
+            lerp3(curC, pal.gl[2], 0.05);
+
+            gl.uniform2f(uRes, canvas.width, canvas.height);
+            gl.uniform2f(uMouse, cMouse.x, cMouse.y);
+            gl.uniform1f(uTime, phase);
+            gl.uniform1f(uVel, smoothVel * 0.12);
+            gl.uniform3fv(uColA, curA);
+            gl.uniform3fv(uColB, curB);
+            gl.uniform3fv(uAccent, curC);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        });
+
+        canvas.setAttribute('data-renderer', 'webgl-silk');
+        return { resize: resize, mode: 'webgl' };
+    }
+
     function initSilkBg() {
         var canvas = document.getElementById('ma-silk-bg');
-        if (!canvas || !canvas.getContext || prefersReduced) return null;
+        if (!canvas || prefersReduced) return null;
+
+        // Primero intentamos el shader WebGL de satín líquido; si no está disponible, fallback Canvas 2D
+        var webglCtrl = initSilkWebGL(canvas);
+        if (webglCtrl) return webglCtrl;
+
+        if (!canvas.getContext) return null;
         var ctx = canvas.getContext('2d');
         var w = 0, h = 0, dpr = 1;
         var phase = 0;
@@ -282,8 +409,9 @@
             }
         }
 
+        canvas.setAttribute('data-renderer', 'canvas2d-silk');
         registerFrame(tick);
-        return { resize: resize };
+        return { resize: resize, mode: '2d' };
     }
 
     // -------------------------------------------------------
@@ -318,7 +446,7 @@
         resize();
         window.addEventListener('resize', resize, { passive: true });
 
-        function spawn(x, y, count, boost) {
+        function spawn(x, y, count, boost, customRgb) {
             var spawned = 0;
             for (var i = 0; i < MAX && spawned < count; i++) {
                 var p = pool[i];
@@ -333,7 +461,7 @@
                     p.r = (1.1 + Math.random() * 2.1) * (boost ? 1.25 : 1);
                     p.life = 0;
                     p.maxLife = 0.42 + Math.random() * 0.45;
-                    p.col = COLORS[Math.floor(Math.random() * COLORS.length)];
+                    p.col = customRgb || COLORS[Math.floor(Math.random() * COLORS.length)];
                     spawned++;
                 }
             }
@@ -1464,6 +1592,37 @@
         });
     }
 
+    // -------------------------------------------------------
+    // 13C. Paleta Cosmética Interactiva en #services
+    // -------------------------------------------------------
+    function initPaletteSwatches(scope) {
+        var services = (scope || document).querySelector('#services');
+        if (!services) return;
+        var pans = toArray(services.querySelectorAll('.ma-palette-pan'));
+        var label = services.querySelector('[data-ma-shade-label]');
+        if (!pans.length) return;
+
+        function activatePan(pan, burst) {
+            pans.forEach(function (p) { p.classList.toggle('is-active', p === pan); });
+            var shade = pan.getAttribute('data-shade');
+            var tint = pan.getAttribute('data-tint');
+            var rgbAttr = pan.getAttribute('data-rgb');
+            if (label && shade) label.textContent = shade;
+            if (tint) services.style.setProperty('--ma-palette-tint', tint);
+
+            if (burst && shimmerController && rgbAttr) {
+                var rgb = rgbAttr.split(',').map(Number);
+                var r = pan.getBoundingClientRect();
+                shimmerController.spawn(r.left + r.width / 2, r.top + r.height / 2, 14, true, rgb);
+            }
+        }
+
+        pans.forEach(function (pan) {
+            addViewListener(pan, 'mouseenter', function () { activatePan(pan, true); });
+            addViewListener(pan, 'click', function () { activatePan(pan, true); });
+        });
+    }
+
     function initServices(scope) {
         var grid = (scope || document).querySelector('#servicesGrid');
         if (!grid) return;
@@ -1678,8 +1837,10 @@
             safe('hero', function () { initHero(viewEl, isSpaEntry); });
             safe('ritual', function () { initRitual(viewEl, activeMM); });
             safe('brush', function () { initBrush(viewEl); });
+            safe('macroBackdrop', function () { initMacroBackdrop(viewEl); });
             safe('horizontalGallery', function () { initHorizontalGallery(viewEl, activeMM); });
             safe('reveals', function () { initReveals(viewEl); });
+            safe('paletteSwatches', function () { initPaletteSwatches(viewEl); });
             safe('services', function () { initServices(viewEl); });
             safe('contact', function () { initContact(viewEl); });
             if (isSpaEntry) safe('rebindHome', function () { rebindHomeInteractive(viewEl); });
@@ -1820,6 +1981,7 @@
         safe('shimmer', function () { shimmerController = initShimmerCanvas(); });
         safe('cursor', function () { cursorController = initGlobalBrushCursor(); });
         safe('darkPriority', watchDarkModePriority);
+        registerFrame(function (now, dt) { if (macroTick) macroTick(now, dt); });
         safe('ticker', startUnifiedTicker);
 
         mountView(document.querySelector('[data-taxi-view]') || document, false);

@@ -288,10 +288,22 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 .hero.ma-hero-editorial {
     height: auto;
     min-height: 100vh;
-    padding: 152px 0 72px;
+    padding: clamp(178px, 21vh, 212px) 0 72px;
     display: flex;
     align-items: center;
-    background: linear-gradient(135deg, rgba(250, 246, 241, 0.92) 0%, rgba(243, 231, 217, 0.78) 100%);
+    background: linear-gradient(135deg, rgba(250, 246, 241, 0.88) 0%, rgba(243, 231, 217, 0.72) 100%);
+}
+
+@media (min-width: 992px) and (max-height: 780px) {
+    .hero.ma-hero-editorial {
+        align-items: flex-start;
+        padding-top: 174px;
+        padding-bottom: 56px;
+    }
+
+    .ma-hero-stage {
+        max-height: min(62vh, 500px);
+    }
 }
 
 [data-theme="dark"] .hero.ma-hero-editorial {
@@ -678,7 +690,7 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 
 @media (max-width: 991.98px) {
     .hero.ma-hero-editorial {
-        padding: 170px 0 64px;
+        padding: 198px 0 64px;
     }
 
     .hero.ma-hero-editorial .hero-content {
@@ -707,6 +719,323 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
     .ma-agenda-card {
         margin: 1.35rem auto 0;
         max-width: 390px;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero.ma-hero-editorial {
+        padding: 218px 0 56px;
+    }
+}
+
+/* ---------- 3B. Botones Esculpidos con Siluetas Cosméticas ---------- */
+/* Labial biselado (.ma-btn-lipstick): perfil diagonal tipo bala de labial + collar dorado + brillo satinado */
+.btn.ma-btn-lipstick {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 6px 28px 6px 28px !important;
+    padding: 1.05rem 2.15rem !important;
+    border: 1px solid rgba(212, 175, 55, 0.55) !important;
+    box-shadow: 0 16px 34px -18px rgba(26, 21, 18, 0.65), inset 0 1px 0 rgba(255, 248, 224, 0.25);
+}
+
+.btn.ma-btn-lipstick::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, #9A7138, #F3DC8A, #D4AF37);
+    opacity: 0.9;
+}
+
+.btn.ma-btn-lipstick::after {
+    content: "";
+    position: absolute;
+    top: -10%;
+    left: -70%;
+    width: 45%;
+    height: 120%;
+    background: linear-gradient(105deg, transparent, rgba(255, 248, 232, 0.42), transparent);
+    transform: skewX(-24deg);
+    transition: left 0.65s var(--er-ease-out);
+    pointer-events: none;
+}
+
+.btn.ma-btn-lipstick:hover::after {
+    left: 135%;
+}
+
+/* Espejo compacto / Polvera (.ma-btn-compact): óvalo biselado con doble filigrana dorada */
+.btn.ma-btn-compact {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 999px !important;
+    padding: 1.02rem 2.1rem !important;
+    background: rgba(255, 252, 247, 0.78) !important;
+    border: 1.5px solid rgba(166, 124, 82, 0.65) !important;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55), inset 0 0 0 4px rgba(212, 175, 55, 0.32), 0 12px 28px -18px rgba(88, 58, 34, 0.35);
+}
+
+[data-theme="dark"] .btn.ma-btn-compact {
+    background: rgba(34, 27, 22, 0.78) !important;
+    border-color: rgba(212, 175, 55, 0.55) !important;
+    box-shadow: inset 0 0 0 3px rgba(26, 21, 18, 0.7), inset 0 0 0 4px rgba(212, 175, 55, 0.32);
+}
+
+.btn.ma-btn-compact::after {
+    content: "";
+    position: absolute;
+    top: -15%;
+    left: -75%;
+    width: 48%;
+    height: 130%;
+    background: linear-gradient(115deg, transparent, rgba(212, 175, 55, 0.34), transparent);
+    transform: skewX(-26deg);
+    transition: left 0.7s var(--er-ease-out);
+    pointer-events: none;
+}
+
+.btn.ma-btn-compact:hover::after {
+    left: 140%;
+}
+
+/* Polvera dorada en botones flotantes */
+.whatsapp-float {
+    box-shadow: 0 0 0 3px rgba(255, 252, 247, 0.75), 0 0 0 4.5px rgba(212, 175, 55, 0.55), 0 14px 30px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* ---------- 3C. Cinta Editorial Cosmética ---------- */
+.ma-editorial-ribbon {
+    position: relative;
+    overflow: hidden;
+    padding: 0.95rem 0;
+    background: linear-gradient(90deg, #1A1512 0%, #261E19 50%, #1A1512 100%);
+    border-top: 1px solid rgba(212, 175, 55, 0.42);
+    border-bottom: 1px solid rgba(212, 175, 55, 0.42);
+    color: #F5EBE0;
+    z-index: 2;
+}
+
+.ma-editorial-ribbon__track {
+    display: flex;
+    align-items: center;
+    gap: 2.2rem;
+    width: max-content;
+    font-family: var(--font-primary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    animation: maRibbonGlide 34s linear infinite;
+    will-change: transform;
+}
+
+.ma-ribbon-gem {
+    font-style: normal;
+    color: var(--er-gold);
+    font-size: 0.68rem;
+}
+
+@keyframes maRibbonGlide {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+
+/* ---------- 3D. Fondo Macro-Cosmético en #brush-reveal ---------- */
+.ma-macro-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+#ma-macro-shimmer-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.55;
+    mix-blend-mode: screen;
+}
+
+.ma-ambient-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    mix-blend-mode: soft-light;
+    transition: opacity 0.9s var(--er-ease-out);
+}
+
+.ma-ambient-video.is-playing {
+    opacity: 0.16;
+}
+
+.er-brush > .container {
+    position: relative;
+    z-index: 2;
+}
+
+/* ---------- 3E. Paleta Cosmética Interactiva + Texturas de Sombras Prensadas ---------- */
+#services {
+    position: relative;
+    transition: background 0.7s var(--er-ease-out);
+}
+
+#services::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(62% 52% at 50% 18%, var(--ma-palette-tint, rgba(212, 175, 55, 0.16)), transparent 72%),
+        radial-gradient(rgba(166, 124, 82, 0.08) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px;
+    transition: background 0.6s ease;
+}
+
+#services > .container {
+    position: relative;
+    z-index: 2;
+}
+
+.ma-palette-case {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    max-width: 890px;
+    margin: -1rem auto 2.6rem;
+    padding: 1.2rem 1.85rem 1.85rem;
+    border-radius: 22px;
+    background: linear-gradient(145deg, rgba(26, 21, 18, 0.94) 0%, rgba(42, 33, 28, 0.92) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.42);
+    box-shadow: 0 24px 54px -26px rgba(26, 21, 18, 0.6), inset 0 1px 0 rgba(255, 248, 224, 0.16);
+    color: #FAF6F1;
+}
+
+.ma-palette-case__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    text-align: left;
+}
+
+.ma-palette-case__eyebrow {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--er-gold);
+}
+
+.ma-palette-case__shade {
+    font-family: var(--font-secondary);
+    font-size: 1.05rem;
+    font-style: italic;
+    color: #FFFFFF;
+}
+
+.ma-palette-pans {
+    display: flex;
+    align-items: center;
+    gap: 1.85rem;
+    padding: 0 0.5rem 1.05rem;
+}
+
+.ma-palette-pan {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(212, 175, 55, 0.55);
+    background:
+        radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.55), transparent 46%),
+        repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, var(--pan-a), var(--pan-b));
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.32), 0 0 0 3px rgba(26, 21, 18, 0.9), 0 0 0 4px rgba(212, 175, 55, 0.25);
+    cursor: pointer;
+    transition: transform 0.35s var(--er-ease-out), box-shadow 0.35s var(--er-ease-out), border-color 0.3s;
+}
+
+.ma-palette-pan:hover,
+.ma-palette-pan.is-active {
+    transform: translateY(-4px) scale(1.12);
+    border-color: #F3DC8A;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25), 0 0 0 3px rgba(26, 21, 18, 0.9), 0 0 18px rgba(212, 175, 55, 0.72);
+}
+
+.ma-pan-name {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 7px);
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(245, 235, 224, 0.78);
+    pointer-events: none;
+}
+
+.ma-palette-pan.is-active .ma-pan-name,
+.ma-palette-pan:hover .ma-pan-name {
+    color: var(--er-gold);
+}
+
+.ma-palette-pans {
+    padding-bottom: 1rem;
+}
+
+/* Botones biselados de sombras en tarjetas de servicio + polvera dorada en iconos */
+#servicesGrid .service-icon {
+    border: 1.5px solid rgba(212, 175, 55, 0.48);
+    box-shadow: inset 0 0 0 3px rgba(255, 252, 247, 0.65), 0 10px 22px -12px rgba(166, 124, 82, 0.5);
+}
+
+#servicesGrid .service-card .btn {
+    border-radius: 6px 20px 6px 20px !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 0.86rem;
+}
+
+@media (max-width: 768px) {
+    .ma-palette-case {
+        justify-content: center;
+        text-align: center;
+        padding: 1.05rem 1rem 1.5rem;
+    }
+
+    .ma-palette-case__meta {
+        align-items: center;
+        text-align: center;
+    }
+
+    .ma-palette-pans {
+        gap: 1.25rem;
+    }
+
+    .ma-palette-pan {
+        width: 38px;
+        height: 38px;
+    }
+
+    .ma-pan-name {
+        font-size: 0.52rem;
     }
 }
 
@@ -1798,6 +2127,7 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
     .er-hero-glow::before,
     .er-brush__hint i,
     .ma-agenda-dot,
+    .ma-editorial-ribbon__track,
     .er-contact-live .er-form::before,
     .er-contact-live #contactForm.er-form button[type="submit"]::after {
         animation: none;
