@@ -1388,236 +1388,192 @@
     }
 
     // -------------------------------------------------------
-    // 11. ACTO 3 · La Prueba HD — Desglose 3D de 4 Capas Cosméticas (#brush-reveal)
-    //     Scrollytelling fijado estilo Apple / OFF+BRAND con fusión HD
+    // 11. ACTO 3 · La Prueba HD — Mazo Editorial 3D de 4 Tarjetas Nítidas (#brush-reveal)
+    //     Cero blur y cero ruido: 4 fotografías reales en profundidad 3D estilo lookbook
     // -------------------------------------------------------
     function initLayers3D(scope, mm) {
         var section = (scope || document).querySelector('#brush-reveal.ma-layers-section');
         if (!section) return;
 
-        var stack = section.querySelector('.ma-layers-stack');
-        var scene = section.querySelector('.ma-layers-scene');
-        var planes = toArray(section.querySelectorAll('.ma-layer-plane'));
-        var finalCard = section.querySelector('[data-ma-layers-final]');
-        var flare = section.querySelector('.ma-layer-flare');
+        var stage = section.querySelector('[data-ma-deck-stage]');
+        var cards = toArray(section.querySelectorAll('.ma-deck-card'));
+        var flare = section.querySelector('.ma-deck-flare');
         var steps = toArray(section.querySelectorAll('.ma-layer-step'));
         var railFill = section.querySelector('.ma-layers-rail__fill');
-        var statusEl = section.querySelector('[data-ma-layers-status]');
-        var toggleBtn = section.querySelector('[data-ma-layers-toggle]');
-        if (!stack || planes.length < 4 || !finalCard) return;
-
-        var LABELS = [
-            'CAPA 01 / 04 · SKIN PREP & PRIMER',
-            'CAPA 02 / 04 · BASE SEGUNDA PIEL HD',
-            'CAPA 03 / 04 · VISAGISMO & RUBOR',
-            'CAPA 04 / 04 · MICRO-SELLADO WATERPROOF 16H',
-            'LOOK HD FUSIONADO · 16+ HORAS'
-        ];
+        var nextBtn = section.querySelector('[data-ma-deck-next]');
+        if (!stage || cards.length < 4) return;
 
         var activeIdx = -1;
-        var isFused = false;
-        var flareBurstSent = false;
+        var flareFired = false;
         var pinnedST = null;
 
-        function updateToggleUi(fused) {
-            if (!toggleBtn) return;
-            var span = toggleBtn.querySelector('span');
-            var icon = toggleBtn.querySelector('i');
-            if (span) span.textContent = fused ? 'Desglosar 4 capas 3D' : 'Fusionar look HD';
-            if (icon) icon.className = fused ? 'fas fa-layer-group' : 'fas fa-wand-magic-sparkles';
+        function deckTransform(cardIndex, focusIndex) {
+            var diff = cardIndex - focusIndex;
+            var compact = window.innerWidth < 640;
+            if (diff === 0) {
+                return { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, zIndex: 40 };
+            }
+            if (diff > 0) {
+                // Tarjetas siguientes asoman ordenadas en abanico 3D detrás a la derecha
+                return {
+                    x: diff * (compact ? 16 : 26),
+                    y: -diff * (compact ? 6 : 9),
+                    scale: Math.max(0.82, 1 - diff * 0.055),
+                    rotate: diff * 2.1,
+                    opacity: Math.max(0.28, 1 - diff * 0.22),
+                    zIndex: 40 - diff
+                };
+            }
+            // Tarjetas ya vistas salen suavemente hacia abajo-izquierda sin estorbar
+            return {
+                x: compact ? -32 : -56,
+                y: 22,
+                scale: 0.92,
+                rotate: -5.5,
+                opacity: 0,
+                zIndex: 10 + cardIndex
+            };
         }
 
-        function setStageUI(idx, fused) {
-            if (idx === activeIdx && fused === isFused) return;
-            activeIdx = idx;
-            isFused = fused;
-            section.classList.toggle('is-fused', fused);
+        function setDeckIndex(idx, animate) {
+            var next = clamp(idx, 0, cards.length - 1);
+            if (next === activeIdx && animate !== false) return;
+            activeIdx = next;
 
             steps.forEach(function (btn, k) {
-                var active = !fused && k === idx;
-                btn.classList.toggle('is-active', active);
-                btn.classList.toggle('is-done', fused || k < idx);
-                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                var isAct = k === next;
+                btn.classList.toggle('is-active', isAct);
+                btn.classList.toggle('is-done', k < next);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
             });
 
-            planes.forEach(function (pl, k) {
-                pl.classList.toggle('is-focused', !fused && k === idx);
-            });
-
-            if (statusEl) statusEl.textContent = fused ? LABELS[4] : (LABELS[idx] || LABELS[0]);
-            updateToggleUi(fused);
-
-            if (fused && !flareBurstSent && shimmerController) {
-                flareBurstSent = true;
-                var r = stack.getBoundingClientRect();
-                shimmerController.spawn(r.left + r.width * 0.5, r.top + r.height * 0.48, 18, true, [243, 220, 138]);
-            } else if (!fused) {
-                flareBurstSent = false;
-            }
-        }
-
-        // Helper para modo interactivo (móvil / ventanas bajas / fallback sin pin)
-        function applyInteractiveStage(idx, fused) {
-            setStageUI(idx, fused);
-            if (!hasGSAP) {
-                finalCard.style.opacity = fused ? '1' : '0';
-                return;
-            }
-            if (fused) {
-                gsap.to(stack, { rotateY: 0, rotateX: 0, rotateZ: 0, duration: 0.85, ease: 'expo.out' });
-                planes.forEach(function (pl, k) {
-                    gsap.to(pl, { z: 0, x: 0, y: 0, opacity: k === 0 ? 1 : 0, duration: 0.75, ease: 'expo.out' });
-                });
-                gsap.to(finalCard, { opacity: 1, scale: 1, duration: 0.65, ease: 'power2.out' });
-                if (flare) {
-                    gsap.fromTo(flare, { xPercent: -120, opacity: 0.9 }, { xPercent: 135, opacity: 0, duration: 0.95, ease: 'power2.inOut' });
-                }
-                if (railFill) gsap.to(railFill, { scaleY: 1, duration: 0.5, ease: 'power2.out' });
-            } else {
-                var spread = window.innerWidth < 640 ? 28 : 44;
-                gsap.to(stack, { rotateY: -22 + idx * 2, rotateX: 10, rotateZ: -2, duration: 0.85, ease: 'expo.out' });
-                planes.forEach(function (pl, k) {
-                    var offsetZ = (k - 1) * spread;
-                    var offsetX = (k - 1.5) * (window.innerWidth < 640 ? 10 : 16);
-                    var offsetY = (1.5 - k) * 6;
-                    var dim = k <= idx ? 1 : 0.42;
-                    gsap.to(pl, { z: offsetZ, x: offsetX, y: offsetY, opacity: dim, duration: 0.8, ease: 'expo.out' });
-                });
-                gsap.to(finalCard, { opacity: 0, scale: 0.98, duration: 0.45, ease: 'power2.out' });
-                if (railFill) gsap.to(railFill, { scaleY: (idx + 1) / 4, duration: 0.45, ease: 'power2.out' });
-            }
-        }
-
-        // Navegación por clic en los 4 botones de capa
-        var STEP_PROGRESS = [0.06, 0.28, 0.50, 0.68];
-        steps.forEach(function (btn, idx) {
-            addViewListener(btn, 'click', function () {
-                if (pinnedST) {
-                    var y = pinnedST.start + (pinnedST.end - pinnedST.start) * STEP_PROGRESS[idx];
-                    erScrollTo(y);
+            cards.forEach(function (card, k) {
+                var isFront = k === next;
+                card.classList.toggle('is-front', isFront);
+                var t = deckTransform(k, next);
+                card.style.zIndex = String(t.zIndex);
+                if (hasGSAP && animate !== false && !prefersReduced) {
+                    gsap.to(card, {
+                        x: t.x,
+                        y: t.y,
+                        scale: t.scale,
+                        rotation: t.rotate,
+                        opacity: t.opacity,
+                        duration: 0.65,
+                        ease: 'expo.out',
+                        overwrite: 'auto'
+                    });
+                } else if (hasGSAP) {
+                    gsap.set(card, { x: t.x, y: t.y, scale: t.scale, rotation: t.rotate, opacity: t.opacity });
                 } else {
-                    applyInteractiveStage(idx, false);
+                    card.style.opacity = String(t.opacity);
                 }
             });
+
+            if (railFill) {
+                var frac = (next + 1) / cards.length;
+                if (hasGSAP && animate !== false && !prefersReduced) {
+                    gsap.to(railFill, { scaleY: frac, duration: 0.45, ease: 'power2.out', overwrite: 'auto' });
+                } else {
+                    railFill.style.transform = 'scaleY(' + frac + ')';
+                }
+            }
+
+            if (nextBtn) {
+                var sp = nextBtn.querySelector('span');
+                var ic = nextBtn.querySelector('i');
+                var isLast = next === cards.length - 1;
+                if (sp) sp.textContent = isLast ? 'Volver a etapa 01' : 'Siguiente etapa';
+                if (ic) ic.className = isLast ? 'fas fa-rotate-left' : 'fas fa-arrow-right';
+            }
+
+            if (next === cards.length - 1 && !flareFired) {
+                flareFired = true;
+                if (flare && hasGSAP && !prefersReduced) {
+                    gsap.fromTo(flare, { xPercent: -150, opacity: 0.9 }, { xPercent: 185, opacity: 0, duration: 0.95, ease: 'power2.inOut' });
+                }
+                if (shimmerController) {
+                    var r = stage.getBoundingClientRect();
+                    shimmerController.spawn(r.left + r.width * 0.5, r.top + r.height * 0.45, 16, true, [243, 220, 138]);
+                }
+            } else if (next < cards.length - 1) {
+                flareFired = false;
+            }
+        }
+
+        function goToStep(idx) {
+            var targetIdx = clamp(idx, 0, cards.length - 1);
+            if (pinnedST) {
+                var anchors = [0.05, 0.34, 0.64, 0.92];
+                var y = pinnedST.start + (pinnedST.end - pinnedST.start) * anchors[targetIdx];
+                erScrollTo(y);
+            } else {
+                setDeckIndex(targetIdx, true);
+            }
+        }
+
+        steps.forEach(function (btn, idx) {
+            addViewListener(btn, 'click', function () { goToStep(idx); });
         });
 
-        // Botón rápido "Fusionar look HD" / "Desglosar 4 capas 3D"
-        if (toggleBtn) {
-            addViewListener(toggleBtn, 'click', function () {
-                if (pinnedST) {
-                    var targetP = isFused ? 0.36 : 0.94;
-                    var y = pinnedST.start + (pinnedST.end - pinnedST.start) * targetP;
-                    erScrollTo(y);
-                } else {
-                    applyInteractiveStage(isFused ? 2 : 3, !isFused);
-                }
+        if (nextBtn) {
+            addViewListener(nextBtn, 'click', function () {
+                goToStep((activeIdx + 1) % cards.length);
             });
         }
 
-        // Micro-paralaje sutil al puntero sobre el escenario 3D (desktop puntero fino)
-        if (hasGSAP && isFinePointer && !prefersReduced && scene) {
-            var rxTo = gsap.quickTo(scene, 'rotateY', { duration: 0.7, ease: 'power3.out' });
-            var ryTo = gsap.quickTo(scene, 'rotateX', { duration: 0.7, ease: 'power3.out' });
-            addViewListener(scene, 'pointermove', function (e) {
-                var r = scene.getBoundingClientRect();
+        // Clic directo sobre la tarjeta activa avanza suavemente al siguiente paso
+        addViewListener(stage, 'click', function () {
+            goToStep((activeIdx + 1) % cards.length);
+        });
+
+        // Micro-inclinación 3D elegante al pasar el puntero (desktop puntero fino)
+        if (hasGSAP && isFinePointer && !prefersReduced) {
+            var rxTo = gsap.quickTo(stage, 'rotateY', { duration: 0.7, ease: 'power3.out' });
+            var ryTo = gsap.quickTo(stage, 'rotateX', { duration: 0.7, ease: 'power3.out' });
+            addViewListener(stage, 'pointermove', function (e) {
+                var r = stage.getBoundingClientRect();
                 var nx = ((e.clientX - r.left) / Math.max(r.width, 1)) - 0.5;
                 var ny = ((e.clientY - r.top) / Math.max(r.height, 1)) - 0.5;
-                rxTo(nx * 10);
-                ryTo(-ny * 8);
+                rxTo(nx * 9);
+                ryTo(-ny * 7);
             });
-            addViewListener(scene, 'pointerleave', function () {
-                rxTo(0);
-                ryTo(0);
-            });
+            addViewListener(stage, 'pointerleave', function () { rxTo(0); ryTo(0); });
         }
 
-        if (!hasST || prefersReduced || !mm) {
-            applyInteractiveStage(0, true);
-            return;
-        }
+        setDeckIndex(0, false);
 
-        // Desktop: Scrollytelling fijado con explosión 3D de 4 capas -> fusión HD
+        if (!hasST || prefersReduced || !mm) return;
+
+        // Desktop: Scrollytelling fijado repartiendo suavemente el mazo 01 -> 02 -> 03 -> 04
         mm.add('(min-width: 992px) and (min-height: 620px)', function () {
             section.classList.add('ma-layers--pinned');
+            setDeckIndex(0, false);
 
-            gsap.set(stack, { rotateY: -24, rotateX: 11, rotateZ: -2, transformOrigin: '50% 50%' });
-            gsap.set(planes[0], { z: -36, x: -24, y: 12, opacity: 1 });
-            gsap.set(planes[1], { z: 16,  x: -8,  y: 4,  opacity: 0.45 });
-            gsap.set(planes[2], { z: 68,  x: 8,   y: -4, opacity: 0.35 });
-            gsap.set(planes[3], { z: 120, x: 24,  y: -12, opacity: 0.3 });
-            gsap.set(finalCard, { z: 0, opacity: 0, scale: 0.985 });
-            if (flare) gsap.set(flare, { xPercent: -120, opacity: 0 });
-            if (railFill) gsap.set(railFill, { scaleY: 0.25 });
-            setStageUI(0, false);
-
-            var tl = gsap.timeline({
-                defaults: { ease: 'power2.inOut' },
-                scrollTrigger: {
-                    trigger: section,
-                    start: 'top top',
-                    end: function () { return '+=' + Math.round(window.innerHeight * 2.4); },
-                    pin: true,
-                    scrub: 0.85,
-                    anticipatePin: 1,
-                    invalidateOnRefresh: true,
-                    onUpdate: function (self) {
-                        var p = self.progress;
-                        if (p >= 0.80) setStageUI(3, true);
-                        else if (p >= 0.58) setStageUI(3, false);
-                        else if (p >= 0.38) setStageUI(2, false);
-                        else if (p >= 0.18) setStageUI(1, false);
-                        else setStageUI(0, false);
-                    }
+            pinnedST = ScrollTrigger.create({
+                trigger: section,
+                start: 'top top',
+                end: function () { return '+=' + Math.round(window.innerHeight * 2.0); },
+                pin: true,
+                scrub: 0.5,
+                anticipatePin: 1,
+                invalidateOnRefresh: true,
+                onUpdate: function (self) {
+                    var idx = clamp(Math.floor(self.progress * cards.length * 0.9999), 0, cards.length - 1);
+                    setDeckIndex(idx, true);
                 }
             });
-            pinnedST = tl.scrollTrigger;
-
-            // Fase 0 -> 0.22: Enfoque Capa 02 (Base Segunda Piel HD)
-            tl.to(stack, { rotateY: -28, rotateX: 13, duration: 0.22 }, 0.04)
-              .to(planes[1], { opacity: 1, z: 22, duration: 0.22 }, 0.04)
-              .to(railFill, { scaleY: 0.5, ease: 'none', duration: 0.22 }, 0.04);
-
-            // Fase 0.26 -> 0.48: Enfoque Capa 03 (Visagismo & Rubor) + máxima separación 3D
-            tl.to(stack, { rotateY: -22, rotateX: 10, duration: 0.22 }, 0.26)
-              .to(planes[0], { z: -48, x: -30, duration: 0.22 }, 0.26)
-              .to(planes[2], { opacity: 1, z: 76, x: 14, duration: 0.22 }, 0.26)
-              .to(planes[3], { z: 136, x: 32, duration: 0.22 }, 0.26)
-              .to(railFill, { scaleY: 0.75, ease: 'none', duration: 0.22 }, 0.26);
-
-            // Fase 0.50 -> 0.68: Enfoque Capa 04 (Micro-Sellado Waterproof 16h)
-            tl.to(stack, { rotateY: -16, rotateX: 8, duration: 0.18 }, 0.50)
-              .to(planes[3], { opacity: 1, z: 142, duration: 0.18 }, 0.50)
-              .to(railFill, { scaleY: 0.92, ease: 'none', duration: 0.18 }, 0.50);
-
-            // Fase 0.70 -> 0.92: CLÍMAX DE FUSIÓN -> Las 4 capas se compactan en el Look HD final
-            tl.to(stack, { rotateY: 0, rotateX: 0, rotateZ: 0, duration: 0.22, ease: 'expo.inOut' }, 0.70)
-              .to(planes, { z: 0, x: 0, y: 0, duration: 0.22, ease: 'expo.inOut' }, 0.70)
-              .to([planes[1], planes[2], planes[3]], { opacity: 0, duration: 0.14, ease: 'power2.in' }, 0.78)
-              .to(finalCard, { opacity: 1, scale: 1, duration: 0.16, ease: 'power2.out' }, 0.78)
-              .to(railFill, { scaleY: 1, ease: 'none', duration: 0.20 }, 0.70);
-
-            if (flare) {
-                tl.fromTo(flare,
-                    { xPercent: -120, opacity: 0.95 },
-                    { xPercent: 135, opacity: 0, duration: 0.18, ease: 'power2.inOut' }, 0.80);
-            }
-
-            // Hold breve al final para admirar el Look HD fusionado
-            tl.set({}, {}, 1.0);
 
             return function () {
                 section.classList.remove('ma-layers--pinned');
-                pinnedST = null;
-                gsap.set([stack, finalCard].concat(planes), { clearProps: 'transform,opacity' });
+                if (pinnedST) { pinnedST.kill(); pinnedST = null; }
+                setDeckIndex(0, false);
             };
         });
 
-        // Móvil / pantallas cortas: interacción táctil limpia sin pin invasivo
+        // Móvil / pantallas cortas: interacción táctil limpia sin atrapar el scroll
         mm.add('(max-width: 991.98px), (max-height: 619.98px)', function () {
-            applyInteractiveStage(2, false);
-            return function () {
-                gsap.set([stack, finalCard].concat(planes), { clearProps: 'transform,opacity' });
-            };
+            setDeckIndex(0, false);
         });
     }
 
