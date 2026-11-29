@@ -297,8 +297,8 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 @media (min-width: 992px) and (max-height: 780px) {
     .hero.ma-hero-editorial {
         align-items: flex-start;
-        padding-top: 174px;
-        padding-bottom: 56px;
+        padding-top: 190px;
+        padding-bottom: 52px;
     }
 
     .ma-hero-stage {
@@ -533,6 +533,103 @@ html[data-atmo="espresso"]:not([data-theme="dark"]) .social-links-top .social-li
 
 .ma-hero-stage.has-painted .ma-hero-stage__pill {
     opacity: 0;
+}
+
+/* Comparador Deslizante Antes / Después (línea dorada + manija ◂ ▸ + etiquetas claras) */
+.ma-hero-stage.is-split-compare {
+    cursor: ew-resize;
+    touch-action: pan-y;
+}
+
+.ma-hero-stage.is-split-compare .ma-hero-toggle {
+    display: none;
+}
+
+.ma-compare-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 52%;
+    z-index: 6;
+    width: 44px;
+    margin-left: -22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.ma-compare-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    margin-left: -1px;
+    background: linear-gradient(180deg, rgba(243, 220, 138, 0.25) 0%, #F3DC8A 22%, #D4AF37 78%, rgba(243, 220, 138, 0.3) 100%);
+    box-shadow: 0 0 12px rgba(26, 21, 18, 0.65);
+}
+
+.ma-compare-knob {
+    position: absolute;
+    top: 64%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: linear-gradient(145deg, #F6E2A5 0%, #D4AF37 55%, #A67C32 100%);
+    color: #1A1512;
+    font-size: 0.68rem;
+    border: 2px solid rgba(255, 250, 240, 0.92);
+    box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.65), 0 0 0 5px rgba(212, 175, 55, 0.24);
+    transition: transform 0.25s var(--er-ease-out), box-shadow 0.25s ease;
+}
+
+.ma-hero-stage.is-dragging .ma-compare-knob {
+    transform: translate(-50%, -50%) scale(1.1);
+    box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.75), 0 0 0 8px rgba(212, 175, 55, 0.34);
+}
+
+.ma-compare-tag {
+    position: absolute;
+    bottom: 1rem;
+    z-index: 6;
+    padding: 0.42rem 0.9rem;
+    border-radius: 999px;
+    font-family: var(--font-primary);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.ma-compare-tag--before {
+    left: 1rem;
+    background: rgba(20, 16, 13, 0.78);
+    border: 1px solid rgba(245, 235, 224, 0.4);
+    color: #FAF6F1;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.ma-compare-tag--after {
+    right: 1rem;
+    background: linear-gradient(135deg, #F3DC8A, #D4AF37);
+    border: 1px solid rgba(255, 250, 236, 0.85);
+    color: #1A1512;
+    box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.55);
+}
+
+.ma-compare-tag.is-muted {
+    opacity: 0.22;
 }
 
 .ma-hero-toggle {

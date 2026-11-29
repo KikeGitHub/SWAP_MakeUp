@@ -887,10 +887,10 @@
             }
         }
 
-        // Dibuja la capa "Antes" (piel natural preparada) con suavidad editorial para que armonice con cuello/oreja
-        // sin tornarse grisácea, manteniendo fondo, cabello y ropa 100% intactos en color real.
+        // Dibuja la capa "Antes" (piel natural preparada) con contraste claro frente al look HD terminado,
+        // manteniendo fondo, planta, cabello y ropa 100% intactos en color real.
         octx.globalCompositeOperation = 'source-over';
-        octx.globalAlpha = 0.68;
+        octx.globalAlpha = 0.80;
         drawCoverImage(octx, beforeImg, W, H, fx, fy);
         octx.globalAlpha = 1;
 
@@ -968,7 +968,6 @@
     function initHeroCanvas(hero) {
         var stage = hero.querySelector('.ma-hero-stage');
         var canvas = stage && stage.querySelector('.ma-hero-canvas');
-        var toggleBtn = stage && stage.querySelector('[data-ma-hero-toggle]');
         if (!stage || !canvas || !canvas.getContext) return;
 
         var beforeSrc = stage.getAttribute('data-before-src');
@@ -983,134 +982,134 @@
         var afterImg = stage.querySelector('.ma-hero-stage__after');
         if (afterImg) afterImg.style.objectPosition = (fx * 100) + '% ' + (fy * 100) + '%';
 
-        if (!isFinePointer) {
-            var pill = stage.querySelector('.ma-hero-stage__pill');
-            if (pill) pill.innerHTML = '<i class="fas fa-paintbrush"></i> Desliza el dedo · Antes / Después';
+        // Transforma .ma-hero-stage en un comparador claro e intuitivo Antes / Después (solo rostro)
+        stage.classList.add('is-split-compare');
+
+        var pill = stage.querySelector('.ma-hero-stage__pill');
+        if (pill) {
+            pill.innerHTML = '<i class="fas fa-arrows-left-right" aria-hidden="true"></i> Desliza · Antes / Después';
         }
 
-        var stamp = buildBrushStamp(150, 0.85);
+        // Inyecta línea divisora dorada, manija ◂ ▸ y etiquetas limpias ANTES / DESPUÉS
+        var divider = stage.querySelector('.ma-compare-divider');
+        if (!divider) {
+            divider = document.createElement('div');
+            divider.className = 'ma-compare-divider';
+            divider.setAttribute('role', 'slider');
+            divider.setAttribute('tabindex', '0');
+            divider.setAttribute('aria-label', 'Desliza para comparar Antes y Después del maquillaje');
+            divider.setAttribute('aria-valuemin', '0');
+            divider.setAttribute('aria-valuemax', '100');
+            divider.setAttribute('aria-valuenow', '50');
+            divider.innerHTML = '<span class="ma-compare-line" aria-hidden="true"></span><span class="ma-compare-knob" aria-hidden="true"><i class="fas fa-chevron-left"></i><i class="fas fa-chevron-right"></i></span>';
+            stage.appendChild(divider);
+        }
+
+        var tagBefore = stage.querySelector('.ma-compare-tag--before');
+        if (!tagBefore) {
+            tagBefore = document.createElement('span');
+            tagBefore.className = 'ma-compare-tag ma-compare-tag--before';
+            tagBefore.textContent = 'Antes';
+            stage.appendChild(tagBefore);
+        }
+
+        var tagAfter = stage.querySelector('.ma-compare-tag--after');
+        if (!tagAfter) {
+            tagAfter = document.createElement('span');
+            tagAfter.className = 'ma-compare-tag ma-compare-tag--after';
+            tagAfter.textContent = 'Después · HD';
+            stage.appendChild(tagAfter);
+        }
+
         var beforeImg = new Image();
         beforeImg.crossOrigin = 'anonymous';
         var afterProbe = new Image();
         afterProbe.crossOrigin = 'anonymous';
         var afterSrc = afterImg ? (afterImg.currentSrc || afterImg.getAttribute('src') || '') : '';
         var st = {
-            w: 0, h: 0, dpr: 1, radius: 52, last: null, dragging: false,
-            revealed: false, ready: false, painted: false,
+            w: 0, h: 0, dpr: 1, pos: 0.52,
+            dragging: false, ready: false, interacted: false,
             beforeLoaded: false, afterLoaded: !afterSrc,
-            faceLayer: null, faceCx: 0.5, faceCy: 0.46, faceRx: 0.26, faceRy: 0.30
+            faceLayer: null
         };
 
-        function updateToggleLabel() {
-            if (!toggleBtn) return;
-            var span = toggleBtn.querySelector('span');
-            var icon = toggleBtn.querySelector('i');
-            if (span) span.textContent = st.revealed ? 'Maquillar de nuevo' : 'Ver look HD';
-            if (icon) icon.className = st.revealed ? 'fas fa-paintbrush' : 'fas fa-wand-magic-sparkles';
+        function applySplit(pos) {
+            st.pos = clamp(pos, 0.04, 0.96);
+            var pct = st.pos * 100;
+            var rightInset = (100 - pct).toFixed(2) + '%';
+            canvas.style.clipPath = 'inset(0 ' + rightInset + ' 0 0)';
+            canvas.style.webkitClipPath = 'inset(0 ' + rightInset + ' 0 0)';
+            divider.style.left = pct.toFixed(2) + '%';
+            divider.setAttribute('aria-valuenow', String(Math.round(pct)));
+            tagBefore.classList.toggle('is-muted', st.pos < 0.22);
+            tagAfter.classList.toggle('is-muted', st.pos > 0.78);
         }
 
-        function fillBefore() {
+        function drawFaceBefore() {
             ctx.globalCompositeOperation = 'source-over';
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (st.ready && !st.revealed) {
-                if (!st.faceLayer || st.faceLayer.width !== canvas.width || st.faceLayer.height !== canvas.height) {
-                    var res = buildFaceOnlyLayer(beforeImg, afterProbe.naturalWidth ? afterProbe : null, canvas.width, canvas.height, fx, fy);
-                    st.faceLayer = res.canvas;
-                    st.faceCx = res.cx;
-                    st.faceCy = res.cy;
-                    st.faceRx = res.rx;
-                    st.faceRy = res.ry;
-                }
-                ctx.drawImage(st.faceLayer, 0, 0);
+            if (!st.ready) return;
+            if (!st.faceLayer || st.faceLayer.width !== canvas.width || st.faceLayer.height !== canvas.height) {
+                var res = buildFaceOnlyLayer(beforeImg, afterProbe.naturalWidth ? afterProbe : null, canvas.width, canvas.height, fx, fy);
+                st.faceLayer = res.canvas;
             }
+            ctx.drawImage(st.faceLayer, 0, 0);
         }
 
-        function resize() {
+        function resize(force) {
             var r = stage.getBoundingClientRect();
             var w = Math.max(1, Math.round(r.width));
             var h = Math.max(1, Math.round(r.height));
             var dpr = Math.min(window.devicePixelRatio || 1, 2);
-            if (w === st.w && h === st.h && dpr === st.dpr) return;
+            if (!force && w === st.w && h === st.h && dpr === st.dpr) return;
             st.w = w;
             st.h = h;
             st.dpr = dpr;
-            st.radius = clamp(w * 0.11, 34, 72);
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
-            fillBefore();
+            st.faceLayer = null;
+            drawFaceBefore();
+            applySplit(st.pos);
         }
 
-        function eraseAt(x, y, rad) {
-            var d = st.dpr;
-            var sz = rad * 2 * d;
-            ctx.save();
-            ctx.globalCompositeOperation = 'destination-out';
-            ctx.translate(x * d, y * d);
-            ctx.rotate(Math.random() * Math.PI * 2);
-            ctx.drawImage(stamp, -sz / 2, -sz / 2, sz, sz);
-            ctx.restore();
-        }
-
-        function paintLine(x, y, scale) {
-            if (!st.ready || st.revealed) return;
-            var rad = st.radius * (scale || 1);
-            if (!st.last) {
-                eraseAt(x, y, rad);
-            } else {
-                var dx = x - st.last.x;
-                var dy = y - st.last.y;
-                var dist = Math.sqrt(dx * dx + dy * dy);
-                var step = Math.max(3, rad * 0.24);
-                var steps = Math.min(240, Math.ceil(dist / step));
-                for (var i = 1; i <= steps; i++) {
-                    eraseAt(st.last.x + (dx * i) / steps, st.last.y + (dy * i) / steps, rad);
-                }
-            }
-            st.last = { x: x, y: y };
-        }
-
-        function pointFromEvent(e) {
+        function updateFromPointer(e) {
             var r = stage.getBoundingClientRect();
-            return { x: e.clientX - r.left, y: e.clientY - r.top };
-        }
-
-        function onPaint(e) {
-            if (!st.ready || st.revealed) return;
-            if (!st.painted) {
-                st.painted = true;
+            var ratio = (e.clientX - r.left) / Math.max(r.width, 1);
+            if (!st.interacted) {
+                st.interacted = true;
                 stage.classList.add('has-painted');
             }
-            var p = pointFromEvent(e);
-            paintLine(p.x, p.y, 1);
+            applySplit(ratio);
         }
 
-        addViewListener(stage, 'pointerenter', function () { st.last = null; });
-        addViewListener(stage, 'pointerleave', function () { st.last = null; st.dragging = false; });
         addViewListener(stage, 'pointerdown', function (e) {
             if (e.target && e.target.closest && e.target.closest('[data-ma-hero-toggle]')) return;
             st.dragging = true;
-            st.last = null;
-            onPaint(e);
+            stage.classList.add('is-dragging');
+            if (stage.setPointerCapture && e.pointerId != null) {
+                try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+            }
+            updateFromPointer(e);
         });
         addViewListener(stage, 'pointermove', function (e) {
-            if (e.pointerType === 'mouse' || st.dragging) onPaint(e);
+            if (!st.dragging) return;
+            updateFromPointer(e);
         });
-        addViewListener(window, 'pointerup', function () { st.dragging = false; st.last = null; });
+        addViewListener(window, 'pointerup', function () {
+            if (!st.dragging) return;
+            st.dragging = false;
+            stage.classList.remove('is-dragging');
+        });
+        addViewListener(stage, 'pointercancel', function () {
+            st.dragging = false;
+            stage.classList.remove('is-dragging');
+        });
 
-        if (toggleBtn) {
-            addViewListener(toggleBtn, 'click', function (e) {
-                e.stopPropagation();
-                st.revealed = !st.revealed;
-                st.last = null;
-                if (st.revealed) {
-                    stage.classList.add('has-painted');
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                } else {
-                    fillBefore();
-                }
-                updateToggleLabel();
-            });
-        }
+        // Soporte de teclado accesible en la manija
+        addViewListener(divider, 'keydown', function (e) {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); st.interacted = true; applySplit(st.pos - 0.08); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); st.interacted = true; applySplit(st.pos + 0.08); }
+        });
 
         if ('ResizeObserver' in window) {
             var ro = new ResizeObserver(function () { resize(); });
@@ -1120,31 +1119,28 @@
             addViewListener(window, 'resize', resize);
         }
 
-        // Pincelada demostrativa inicial justo sobre ojos y pómulos detectados del rostro
+        // Pequeño vaivén demostrativo al cargar (52% -> 34% -> 54%) para evidenciar al instante que es deslizable
         function playTeaser() {
-            if (prefersReduced || st.painted || st.revealed || !st.ready) return;
-            var start = performance.now();
-            var dur = 1200;
-            st.last = null;
-            function step(now) {
-                if (st.painted || st.revealed) return;
-                var t = Math.min(1, (now - start) / dur);
-                var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-                var x = st.w * (st.faceCx - st.faceRx * 0.72 + st.faceRx * 1.44 * e);
-                var y = st.h * (st.faceCy - st.faceRy * 0.12 + st.faceRy * 0.22 * Math.sin(e * Math.PI * 1.5));
-                paintLine(x, y, 0.68);
-                if (t < 1) window.requestAnimationFrame(step);
-                else st.last = null;
+            if (prefersReduced || st.interacted || !st.ready) return;
+            var proxy = { p: st.pos };
+            if (hasGSAP) {
+                gsap.timeline({
+                    onUpdate: function () {
+                        if (!st.interacted) applySplit(proxy.p);
+                    }
+                })
+                .to(proxy, { p: 0.34, duration: 0.65, ease: 'power2.inOut' })
+                .to(proxy, { p: 0.56, duration: 0.75, ease: 'power2.inOut' });
             }
-            window.requestAnimationFrame(step);
         }
 
         function tryReady() {
             if (st.ready || !st.beforeLoaded || !st.afterLoaded) return;
             st.ready = true;
             st.faceLayer = null;
-            resize();
-            window.setTimeout(playTeaser, 650);
+            resize(true);
+            applySplit(0.52);
+            window.setTimeout(playTeaser, 700);
         }
 
         beforeImg.onload = function () {
@@ -1152,8 +1148,7 @@
             tryReady();
         };
         beforeImg.onerror = function () {
-            st.revealed = true;
-            updateToggleLabel();
+            applySplit(0.04);
         };
         if (afterSrc) {
             afterProbe.onload = function () {
