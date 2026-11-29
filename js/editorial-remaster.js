@@ -594,8 +594,8 @@
         });
 
         // Estados interactivos delegados (sobreviven a transiciones SPA de Taxi.js)
-        var PAINT_SEL = '.ma-hero-stage, .er-brush__stage';
-        var HOVER_SEL = 'a, button, .service-card, .service-area-card, .gallery-item, .faq-question, summary, .ma-zone-nav-card, .ma-atlas-card, .ma-zone-swatch, .ma-palette-pan, .ma-zone-look';
+        var PAINT_SEL = '.ma-hero-stage';
+        var HOVER_SEL = 'a, button, .service-card, .service-area-card, .gallery-item, .faq-question, summary, .ma-zone-nav-card, .ma-atlas-card, .ma-zone-swatch, .ma-palette-pan, .ma-zone-look, .ma-layer-step';
 
         document.addEventListener('pointerover', function (e) {
             var t = e.target;
@@ -1388,371 +1388,237 @@
     }
 
     // -------------------------------------------------------
-    // 11. ACTO 3 · Prueba HD — Brush Mask en Canvas (#brush-reveal)
+    // 11. ACTO 3 · La Prueba HD — Desglose 3D de 4 Capas Cosméticas (#brush-reveal)
+    //     Scrollytelling fijado estilo Apple / OFF+BRAND con fusión HD
     // -------------------------------------------------------
-    function initBrush(scope) {
-        var section = (scope || document).querySelector('#brush-reveal');
-        var stage = section && section.querySelector('.er-brush__stage');
-        if (!stage) return;
+    function initLayers3D(scope, mm) {
+        var section = (scope || document).querySelector('#brush-reveal.ma-layers-section');
+        if (!section) return;
 
-        var beforeImg = stage.querySelector('.er-brush__img--before');
-        var afterImg = stage.querySelector('.er-brush__img--after');
-        var canvas = stage.querySelector('.er-brush__canvas');
-        var cursor = stage.querySelector('.er-brush__cursor');
-        if (!afterImg || !canvas || !canvas.getContext) return;
+        var stack = section.querySelector('.ma-layers-stack');
+        var scene = section.querySelector('.ma-layers-scene');
+        var planes = toArray(section.querySelectorAll('.ma-layer-plane'));
+        var finalCard = section.querySelector('[data-ma-layers-final]');
+        var flare = section.querySelector('.ma-layer-flare');
+        var steps = toArray(section.querySelectorAll('.ma-layer-step'));
+        var railFill = section.querySelector('.ma-layers-rail__fill');
+        var statusEl = section.querySelector('[data-ma-layers-status]');
+        var toggleBtn = section.querySelector('[data-ma-layers-toggle]');
+        if (!stack || planes.length < 4 || !finalCard) return;
 
-        var ctx = canvas.getContext('2d');
-        var mask = document.createElement('canvas');
-        var mctx = mask.getContext('2d');
-        var probe = document.createElement('canvas');
-        probe.width = 48;
-        probe.height = 60;
-        var pctx = probe.getContext('2d', { willReadFrequently: true });
-        var stamp = buildBrushStamp(160, 0.62);
+        var LABELS = [
+            'CAPA 01 / 04 · SKIN PREP & PRIMER',
+            'CAPA 02 / 04 · BASE SEGUNDA PIEL HD',
+            'CAPA 03 / 04 · VISAGISMO & RUBOR',
+            'CAPA 04 / 04 · MICRO-SELLADO WATERPROOF 16H',
+            'LOOK HD FUSIONADO · 16+ HORAS'
+        ];
 
-        var fx = parseFloat(stage.getAttribute('data-focus-x'));
-        var fy = parseFloat(stage.getAttribute('data-focus-y'));
-        var focusX = isNaN(fx) ? 0.5 : clamp(fx, 0, 1);
-        var focusY = isNaN(fy) ? 0.5 : clamp(fy, 0, 1);
-        var objectPosition = (focusX * 100) + '% ' + (focusY * 100) + '%';
-        if (beforeImg) beforeImg.style.objectPosition = objectPosition;
-        afterImg.style.objectPosition = objectPosition;
+        var activeIdx = -1;
+        var isFused = false;
+        var flareBurstSent = false;
+        var pinnedST = null;
 
-        var threshold = parseFloat(stage.getAttribute('data-reveal-threshold'));
-        if (isNaN(threshold)) threshold = 0.6;
-
-        var state = {
-            w: 0, h: 0, dpr: 1, radius: 60,
-            last: null, painting: false, dirty: false, raf: 0,
-            ready: false, revealed: false, tracked: false,
-            interacted: false, hintPlayed: false, coverageTimer: 0,
-            beforeLoaded: false, afterLoaded: false,
-            faceLayer: null, faceCx: 0.5, faceCy: 0.46, faceRx: 0.26, faceRy: 0.30
-        };
-
-        var beforeProbe = new Image();
-        beforeProbe.crossOrigin = 'anonymous';
-        var afterProbe = new Image();
-        afterProbe.crossOrigin = 'anonymous';
-
-        stage.classList.add('is-enhanced', 'is-face-only');
-
-        if (!isFinePointer) {
-            var hintEl = stage.querySelector('.er-brush__hint');
-            if (hintEl) hintEl.innerHTML = '<i class="fas fa-paintbrush" aria-hidden="true"></i> Desliza tu dedo para revelar';
+        function updateToggleUi(fused) {
+            if (!toggleBtn) return;
+            var span = toggleBtn.querySelector('span');
+            var icon = toggleBtn.querySelector('i');
+            if (span) span.textContent = fused ? 'Desglosar 4 capas 3D' : 'Fusionar look HD';
+            if (icon) icon.className = fused ? 'fas fa-layer-group' : 'fas fa-wand-magic-sparkles';
         }
 
-        function schedule() {
-            if (!state.raf) state.raf = window.requestAnimationFrame(render);
-        }
+        function setStageUI(idx, fused) {
+            if (idx === activeIdx && fused === isFused) return;
+            activeIdx = idx;
+            isFused = fused;
+            section.classList.toggle('is-fused', fused);
 
-        function ensureFaceLayer() {
-            if (!state.faceLayer || state.faceLayer.width !== canvas.width || state.faceLayer.height !== canvas.height) {
-                var res = buildFaceOnlyLayer(
-                    beforeProbe.naturalWidth ? beforeProbe : beforeImg,
-                    afterProbe.naturalWidth ? afterProbe : null,
-                    canvas.width, canvas.height, focusX, focusY
-                );
-                state.faceLayer = res.canvas;
-                state.faceCx = res.cx;
-                state.faceCy = res.cy;
-                state.faceRx = res.rx;
-                state.faceRy = res.ry;
+            steps.forEach(function (btn, k) {
+                var active = !fused && k === idx;
+                btn.classList.toggle('is-active', active);
+                btn.classList.toggle('is-done', fused || k < idx);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+
+            planes.forEach(function (pl, k) {
+                pl.classList.toggle('is-focused', !fused && k === idx);
+            });
+
+            if (statusEl) statusEl.textContent = fused ? LABELS[4] : (LABELS[idx] || LABELS[0]);
+            updateToggleUi(fused);
+
+            if (fused && !flareBurstSent && shimmerController) {
+                flareBurstSent = true;
+                var r = stack.getBoundingClientRect();
+                shimmerController.spawn(r.left + r.width * 0.5, r.top + r.height * 0.48, 18, true, [243, 220, 138]);
+            } else if (!fused) {
+                flareBurstSent = false;
             }
         }
 
-        function render() {
-            state.raf = 0;
-            if (!state.ready || !state.dirty) return;
-            state.dirty = false;
-            var W = canvas.width;
-            var H = canvas.height;
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.clearRect(0, 0, W, H);
-            if (!state.fullyFilled) {
-                ensureFaceLayer();
-                ctx.drawImage(state.faceLayer, 0, 0);
-                ctx.globalCompositeOperation = 'destination-out';
-                ctx.drawImage(mask, 0, 0);
-                ctx.globalCompositeOperation = 'source-over';
-            }
-        }
-
-        function fillMask() {
-            state.fullyFilled = true;
-            mctx.globalCompositeOperation = 'source-over';
-            mctx.fillStyle = '#000';
-            mctx.fillRect(0, 0, mask.width, mask.height);
-            state.dirty = true;
-            schedule();
-        }
-
-        function resize() {
-            var rect = stage.getBoundingClientRect();
-            var w = Math.max(1, Math.round(rect.width));
-            var h = Math.max(1, Math.round(rect.height));
-            var dpr = Math.min(window.devicePixelRatio || 1, 2);
-            if (w === state.w && h === state.h && dpr === state.dpr) return;
-
-            var snapshot = null;
-            if (state.w && mask.width && mask.height) {
-                snapshot = document.createElement('canvas');
-                snapshot.width = mask.width;
-                snapshot.height = mask.height;
-                snapshot.getContext('2d').drawImage(mask, 0, 0);
-            }
-
-            state.w = w;
-            state.h = h;
-            state.dpr = dpr;
-            canvas.width = mask.width = Math.round(w * dpr);
-            canvas.height = mask.height = Math.round(h * dpr);
-            if (snapshot) mctx.drawImage(snapshot, 0, 0, mask.width, mask.height);
-            if (state.revealed) fillMask();
-
-            state.radius = clamp(w * 0.095, 38, 96);
-            if (cursor) cursor.style.width = cursor.style.height = Math.round(state.radius * 2) + 'px';
-            state.dirty = true;
-            schedule();
-        }
-
-        function stampAt(x, y, r) {
-            var d = state.dpr;
-            var size = r * 2 * d;
-            mctx.save();
-            mctx.translate(x * d, y * d);
-            mctx.rotate(Math.random() * Math.PI * 2);
-            mctx.drawImage(stamp, -size / 2, -size / 2, size, size);
-            mctx.restore();
-        }
-
-        function strokeTo(x, y, pressure, silent) {
-            var r = state.radius * (pressure || 1);
-            var last = state.last;
-            if (!last) {
-                stampAt(x, y, r);
-            } else {
-                var dx = x - last.x;
-                var dy = y - last.y;
-                var dist = Math.sqrt(dx * dx + dy * dy);
-                var step = Math.max(2, r * 0.22);
-                var n = Math.min(400, Math.ceil(dist / step));
-                for (var i = 1; i <= n; i++) stampAt(last.x + (dx * i) / n, last.y + (dy * i) / n, r);
-            }
-            state.last = { x: x, y: y };
-            state.dirty = true;
-            schedule();
-            if (!silent) queueCoverage();
-        }
-
-        function measureCoverage() {
-            pctx.clearRect(0, 0, probe.width, probe.height);
-            pctx.drawImage(mask, 0, 0, probe.width, probe.height);
-            var data = pctx.getImageData(0, 0, probe.width, probe.height).data;
-            var on = 0, total = 0;
-            for (var py = 0; py < probe.height; py++) {
-                var ny = py / probe.height;
-                for (var px = 0; px < probe.width; px++) {
-                    var nx = px / probe.width;
-                    var ox = (nx - state.faceCx) / Math.max(state.faceRx, 0.15);
-                    var oy = (ny - state.faceCy) / Math.max(state.faceRy, 0.15);
-                    if (ox * ox + oy * oy <= 1.05) {
-                        total++;
-                        if (data[(py * probe.width + px) * 4 + 3] > 140) on++;
-                    }
-                }
-            }
-            return total ? (on / total) : 0;
-        }
-
-        function queueCoverage() {
-            if (state.coverageTimer || state.revealed) return;
-            state.coverageTimer = window.setTimeout(function () {
-                state.coverageTimer = 0;
-                var cov = measureCoverage();
-                stage.style.setProperty('--er-coverage', cov.toFixed(3));
-                if (cov >= threshold) revealAll('brush');
-            }, 220);
-        }
-
-        function revealAll(method) {
-            if (state.revealed) return;
-            state.revealed = true;
-            stage.classList.add('is-revealed');
-            if (method && !state.tracked) {
-                state.tracked = true;
-                sendGa4('select_content', {
-                    content_type: 'brush_reveal',
-                    content_id: 'hd_brush_reveal',
-                    method: method,
-                    page_location: location.pathname
-                });
-            }
-            if (prefersReduced || !state.ready) {
-                fillMask();
+        // Helper para modo interactivo (móvil / ventanas bajas / fallback sin pin)
+        function applyInteractiveStage(idx, fused) {
+            setStageUI(idx, fused);
+            if (!hasGSAP) {
+                finalCard.style.opacity = fused ? '1' : '0';
                 return;
             }
-            var cx = state.last ? state.last.x : state.w / 2;
-            var cy = state.last ? state.last.y : state.h / 2;
-            var maxR = Math.sqrt(Math.pow(Math.max(cx, state.w - cx), 2) + Math.pow(Math.max(cy, state.h - cy), 2));
-            var start = performance.now();
-            var dur = 1050;
-            function step(now) {
-                if (!state.revealed) return;
-                var t = Math.min(1, (now - start) / dur);
-                var e = 1 - Math.pow(1 - t, 3);
-                var d = state.dpr;
-                var radius = Math.max(1, maxR * e * d);
-                var g = mctx.createRadialGradient(cx * d, cy * d, 0, cx * d, cy * d, radius);
-                g.addColorStop(0, 'rgba(0,0,0,1)');
-                g.addColorStop(0.82, 'rgba(0,0,0,1)');
-                g.addColorStop(1, 'rgba(0,0,0,0)');
-                mctx.fillStyle = g;
-                mctx.beginPath();
-                mctx.arc(cx * d, cy * d, radius, 0, Math.PI * 2);
-                mctx.fill();
-                state.dirty = true;
-                schedule();
-                if (t < 1) window.requestAnimationFrame(step);
-                else fillMask();
+            if (fused) {
+                gsap.to(stack, { rotateY: 0, rotateX: 0, rotateZ: 0, duration: 0.85, ease: 'expo.out' });
+                planes.forEach(function (pl, k) {
+                    gsap.to(pl, { z: 0, x: 0, y: 0, opacity: k === 0 ? 1 : 0, duration: 0.75, ease: 'expo.out' });
+                });
+                gsap.to(finalCard, { opacity: 1, scale: 1, duration: 0.65, ease: 'power2.out' });
+                if (flare) {
+                    gsap.fromTo(flare, { xPercent: -120, opacity: 0.9 }, { xPercent: 135, opacity: 0, duration: 0.95, ease: 'power2.inOut' });
+                }
+                if (railFill) gsap.to(railFill, { scaleY: 1, duration: 0.5, ease: 'power2.out' });
+            } else {
+                var spread = window.innerWidth < 640 ? 28 : 44;
+                gsap.to(stack, { rotateY: -22 + idx * 2, rotateX: 10, rotateZ: -2, duration: 0.85, ease: 'expo.out' });
+                planes.forEach(function (pl, k) {
+                    var offsetZ = (k - 1) * spread;
+                    var offsetX = (k - 1.5) * (window.innerWidth < 640 ? 10 : 16);
+                    var offsetY = (1.5 - k) * 6;
+                    var dim = k <= idx ? 1 : 0.42;
+                    gsap.to(pl, { z: offsetZ, x: offsetX, y: offsetY, opacity: dim, duration: 0.8, ease: 'expo.out' });
+                });
+                gsap.to(finalCard, { opacity: 0, scale: 0.98, duration: 0.45, ease: 'power2.out' });
+                if (railFill) gsap.to(railFill, { scaleY: (idx + 1) / 4, duration: 0.45, ease: 'power2.out' });
             }
-            window.requestAnimationFrame(step);
         }
 
-        function reset() {
-            state.revealed = false;
-            state.fullyFilled = false;
-            state.last = null;
-            stage.classList.remove('is-revealed');
-            stage.style.setProperty('--er-coverage', '0');
-            mctx.clearRect(0, 0, mask.width, mask.height);
-            state.dirty = true;
-            schedule();
-            state.hintPlayed = false;
-            playHint();
-        }
-
-        function playHint() {
-            if (state.hintPlayed || state.interacted || prefersReduced || !state.ready) return;
-            state.hintPlayed = true;
-            ensureFaceLayer();
-            var start = performance.now();
-            var dur = 1450;
-            state.last = null;
-            function step(now) {
-                if (state.interacted || state.revealed) return;
-                var t = Math.min(1, (now - start) / dur);
-                var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-                var x = state.w * (state.faceCx - state.faceRx * 0.72 + state.faceRx * 1.44 * e);
-                var y = state.h * (state.faceCy - state.faceRy * 0.10 + state.faceRy * 0.24 * Math.sin(e * Math.PI * 1.6));
-                strokeTo(x, y, 0.72, true);
-                if (t < 1) window.requestAnimationFrame(step);
-                else state.last = null;
-            }
-            window.requestAnimationFrame(step);
-        }
-
-        function markInteracted() {
-            if (state.interacted) return;
-            state.interacted = true;
-            stage.classList.add('has-interacted');
-        }
-
-        function localPoint(e) {
-            var r = stage.getBoundingClientRect();
-            return { x: e.clientX - r.left, y: e.clientY - r.top };
-        }
-
-        function moveCursor(p) {
-            if (!cursor) return;
-            cursor.style.transform = 'translate3d(' + p.x + 'px,' + p.y + 'px,0) translate(-50%,-50%)';
-        }
-
-        function handlePaint(e) {
-            if (!state.ready || state.revealed) return;
-            markInteracted();
-            var p = localPoint(e);
-            var pressure = (e.pointerType === 'pen' && e.pressure) ? 0.6 + e.pressure * 0.6 : 1;
-            strokeTo(p.x, p.y, pressure, false);
-        }
-
-        addViewListener(stage, 'pointerenter', function (e) {
-            state.last = null;
-            stage.classList.add('is-hover');
-            moveCursor(localPoint(e));
-        });
-        addViewListener(stage, 'pointerleave', function () {
-            state.last = null;
-            state.painting = false;
-            stage.classList.remove('is-hover');
-        });
-        addViewListener(stage, 'pointerdown', function (e) {
-            state.painting = true;
-            state.last = null;
-            handlePaint(e);
-        });
-        addViewListener(stage, 'pointermove', function (e) {
-            moveCursor(localPoint(e));
-            if (e.pointerType === 'mouse' || state.painting) handlePaint(e);
-        });
-        addViewListener(stage, 'pointercancel', function () { state.painting = false; state.last = null; });
-        addViewListener(window, 'pointerup', function () { state.painting = false; state.last = null; });
-
-        toArray(section.querySelectorAll('[data-er-brush]')).forEach(function (btn) {
+        // Navegación por clic en los 4 botones de capa
+        var STEP_PROGRESS = [0.06, 0.28, 0.50, 0.68];
+        steps.forEach(function (btn, idx) {
             addViewListener(btn, 'click', function () {
-                var action = btn.getAttribute('data-er-brush');
-                markInteracted();
-                if (action === 'reveal') revealAll('button');
-                else if (action === 'reset') reset();
+                if (pinnedST) {
+                    var y = pinnedST.start + (pinnedST.end - pinnedST.start) * STEP_PROGRESS[idx];
+                    erScrollTo(y);
+                } else {
+                    applyInteractiveStage(idx, false);
+                }
             });
         });
 
-        if ('ResizeObserver' in window) {
-            var ro = new ResizeObserver(function () { resize(); });
-            ro.observe(stage);
-            trackObserver(ro);
-        } else {
-            addViewListener(window, 'resize', resize);
+        // Botón rápido "Fusionar look HD" / "Desglosar 4 capas 3D"
+        if (toggleBtn) {
+            addViewListener(toggleBtn, 'click', function () {
+                if (pinnedST) {
+                    var targetP = isFused ? 0.36 : 0.94;
+                    var y = pinnedST.start + (pinnedST.end - pinnedST.start) * targetP;
+                    erScrollTo(y);
+                } else {
+                    applyInteractiveStage(isFused ? 2 : 3, !isFused);
+                }
+            });
         }
 
-        function onVisible() {
-            if (!('IntersectionObserver' in window)) { playHint(); return; }
-            var io = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    if (entry.isIntersecting) { playHint(); io.disconnect(); }
-                });
-            }, { threshold: 0.45 });
-            io.observe(stage);
-            trackObserver(io);
+        // Micro-paralaje sutil al puntero sobre el escenario 3D (desktop puntero fino)
+        if (hasGSAP && isFinePointer && !prefersReduced && scene) {
+            var rxTo = gsap.quickTo(scene, 'rotateY', { duration: 0.7, ease: 'power3.out' });
+            var ryTo = gsap.quickTo(scene, 'rotateX', { duration: 0.7, ease: 'power3.out' });
+            addViewListener(scene, 'pointermove', function (e) {
+                var r = scene.getBoundingClientRect();
+                var nx = ((e.clientX - r.left) / Math.max(r.width, 1)) - 0.5;
+                var ny = ((e.clientY - r.top) / Math.max(r.height, 1)) - 0.5;
+                rxTo(nx * 10);
+                ryTo(-ny * 8);
+            });
+            addViewListener(scene, 'pointerleave', function () {
+                rxTo(0);
+                ryTo(0);
+            });
         }
 
-        function onReady() {
-            if (state.ready || !state.beforeLoaded || !state.afterLoaded) return;
-            state.ready = true;
-            state.faceLayer = null;
-            stage.classList.add('is-ready');
-            resize();
-            onVisible();
+        if (!hasST || prefersReduced || !mm) {
+            applyInteractiveStage(0, true);
+            return;
         }
 
-        var bSrc = beforeImg ? (beforeImg.currentSrc || beforeImg.getAttribute('src') || '') : '';
-        var aSrc = afterImg.currentSrc || afterImg.getAttribute('src') || '';
+        // Desktop: Scrollytelling fijado con explosión 3D de 4 capas -> fusión HD
+        mm.add('(min-width: 992px) and (min-height: 620px)', function () {
+            section.classList.add('ma-layers--pinned');
 
-        if (bSrc) {
-            beforeProbe.onload = function () { state.beforeLoaded = true; onReady(); };
-            beforeProbe.onerror = function () { state.beforeLoaded = true; onReady(); };
-            beforeProbe.src = bSrc;
-        } else {
-            state.beforeLoaded = true;
-        }
-        if (aSrc) {
-            afterProbe.onload = function () { state.afterLoaded = true; onReady(); };
-            afterProbe.onerror = function () { stage.classList.add('is-fallback'); };
-            afterProbe.src = aSrc;
-        } else {
-            state.afterLoaded = true;
-            onReady();
-        }
+            gsap.set(stack, { rotateY: -24, rotateX: 11, rotateZ: -2, transformOrigin: '50% 50%' });
+            gsap.set(planes[0], { z: -36, x: -24, y: 12, opacity: 1 });
+            gsap.set(planes[1], { z: 16,  x: -8,  y: 4,  opacity: 0.45 });
+            gsap.set(planes[2], { z: 68,  x: 8,   y: -4, opacity: 0.35 });
+            gsap.set(planes[3], { z: 120, x: 24,  y: -12, opacity: 0.3 });
+            gsap.set(finalCard, { z: 0, opacity: 0, scale: 0.985 });
+            if (flare) gsap.set(flare, { xPercent: -120, opacity: 0 });
+            if (railFill) gsap.set(railFill, { scaleY: 0.25 });
+            setStageUI(0, false);
+
+            var tl = gsap.timeline({
+                defaults: { ease: 'power2.inOut' },
+                scrollTrigger: {
+                    trigger: section,
+                    start: 'top top',
+                    end: function () { return '+=' + Math.round(window.innerHeight * 2.4); },
+                    pin: true,
+                    scrub: 0.85,
+                    anticipatePin: 1,
+                    invalidateOnRefresh: true,
+                    onUpdate: function (self) {
+                        var p = self.progress;
+                        if (p >= 0.80) setStageUI(3, true);
+                        else if (p >= 0.58) setStageUI(3, false);
+                        else if (p >= 0.38) setStageUI(2, false);
+                        else if (p >= 0.18) setStageUI(1, false);
+                        else setStageUI(0, false);
+                    }
+                }
+            });
+            pinnedST = tl.scrollTrigger;
+
+            // Fase 0 -> 0.22: Enfoque Capa 02 (Base Segunda Piel HD)
+            tl.to(stack, { rotateY: -28, rotateX: 13, duration: 0.22 }, 0.04)
+              .to(planes[1], { opacity: 1, z: 22, duration: 0.22 }, 0.04)
+              .to(railFill, { scaleY: 0.5, ease: 'none', duration: 0.22 }, 0.04);
+
+            // Fase 0.26 -> 0.48: Enfoque Capa 03 (Visagismo & Rubor) + máxima separación 3D
+            tl.to(stack, { rotateY: -22, rotateX: 10, duration: 0.22 }, 0.26)
+              .to(planes[0], { z: -48, x: -30, duration: 0.22 }, 0.26)
+              .to(planes[2], { opacity: 1, z: 76, x: 14, duration: 0.22 }, 0.26)
+              .to(planes[3], { z: 136, x: 32, duration: 0.22 }, 0.26)
+              .to(railFill, { scaleY: 0.75, ease: 'none', duration: 0.22 }, 0.26);
+
+            // Fase 0.50 -> 0.68: Enfoque Capa 04 (Micro-Sellado Waterproof 16h)
+            tl.to(stack, { rotateY: -16, rotateX: 8, duration: 0.18 }, 0.50)
+              .to(planes[3], { opacity: 1, z: 142, duration: 0.18 }, 0.50)
+              .to(railFill, { scaleY: 0.92, ease: 'none', duration: 0.18 }, 0.50);
+
+            // Fase 0.70 -> 0.92: CLÍMAX DE FUSIÓN -> Las 4 capas se compactan en el Look HD final
+            tl.to(stack, { rotateY: 0, rotateX: 0, rotateZ: 0, duration: 0.22, ease: 'expo.inOut' }, 0.70)
+              .to(planes, { z: 0, x: 0, y: 0, duration: 0.22, ease: 'expo.inOut' }, 0.70)
+              .to([planes[1], planes[2], planes[3]], { opacity: 0, duration: 0.14, ease: 'power2.in' }, 0.78)
+              .to(finalCard, { opacity: 1, scale: 1, duration: 0.16, ease: 'power2.out' }, 0.78)
+              .to(railFill, { scaleY: 1, ease: 'none', duration: 0.20 }, 0.70);
+
+            if (flare) {
+                tl.fromTo(flare,
+                    { xPercent: -120, opacity: 0.95 },
+                    { xPercent: 135, opacity: 0, duration: 0.18, ease: 'power2.inOut' }, 0.80);
+            }
+
+            // Hold breve al final para admirar el Look HD fusionado
+            tl.set({}, {}, 1.0);
+
+            return function () {
+                section.classList.remove('ma-layers--pinned');
+                pinnedST = null;
+                gsap.set([stack, finalCard].concat(planes), { clearProps: 'transform,opacity' });
+            };
+        });
+
+        // Móvil / pantallas cortas: interacción táctil limpia sin pin invasivo
+        mm.add('(max-width: 991.98px), (max-height: 619.98px)', function () {
+            applyInteractiveStage(2, false);
+            return function () {
+                gsap.set([stack, finalCard].concat(planes), { clearProps: 'transform,opacity' });
+            };
+        });
     }
 
     // -------------------------------------------------------
@@ -2259,7 +2125,7 @@
         if (viewName === 'home') {
             safe('hero', function () { initHero(viewEl, isSpaEntry); });
             safe('ritual', function () { initRitual(viewEl, activeMM); });
-            safe('brush', function () { initBrush(viewEl); });
+            safe('layers3D', function () { initLayers3D(viewEl, activeMM); });
             safe('macroBackdrop', function () { initMacroBackdrop(viewEl); });
             safe('horizontalGallery', function () { initHorizontalGallery(viewEl, activeMM); });
             safe('reveals', function () { initReveals(viewEl); });

@@ -512,7 +512,7 @@
     </style>
     <!-- Editorial Remaster (Lenis + GSAP + Brush Reveal + Taxi.js) -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="stylesheet" href="css/editorial-remaster.css?v=2.6.0">
+    <link rel="stylesheet" href="css/editorial-remaster.css?v=2.7.0">
     <link rel="stylesheet" href="css/zone-editorial.css?v=1.0.0">
 
     <!-- Favicon -->
@@ -888,55 +888,141 @@
         </div>
     </section>
 
-    <!-- ACTO 3 · La Prueba de Resistencia HD (Brush Reveal en Canvas) -->
-    <!-- Para usar tu par real Antes/Después: cambia los src de ambas <img> (mismo encuadre y proporción).
-         data-focus-x / data-focus-y (0–1) alinean <img> y Canvas al milímetro (object-position compartido). -->
-    <section class="er-brush" id="brush-reveal" data-bg-theme="espresso" aria-labelledby="brush-title">
-        <!-- Fondo ambiental macro-cosmético (polvo dorado en cámara lenta + hook opcional para video .webm < 800KB) -->
+    <!-- ACTO 3 · La Prueba HD — Desglose 3D de 4 Capas Cosméticas al Scroll -->
+    <section class="er-brush ma-layers-section" id="brush-reveal" data-bg-theme="espresso" aria-labelledby="brush-title">
+        <!-- Fondo ambiental macro-cosmético (polvo dorado 24K en cámara lenta) -->
         <div class="ma-macro-backdrop" aria-hidden="true">
             <canvas id="ma-macro-shimmer-bg"></canvas>
             <video class="ma-ambient-video" data-src="" autoplay muted loop playsinline preload="none"></video>
         </div>
         <div class="container">
-            <div class="er-brush__layout">
-                <div class="er-brush__copy">
-                    <span class="section-label" data-er-reveal>La Prueba HD</span>
-                    <h2 class="section-title" id="brush-title" data-er-reveal>Resistente a emociones, calor y flashes</h2>
-                    <p class="er-brush__text" data-er-reveal>
-                        Desliza el cursor (o tu dedo) sobre el retrato como si fuera una brocha y descubre el acabado HD:
-                        piel preparada, sellado profesional y un look que se mantiene impecable de la ceremonia al último baile.
+            <div class="ma-layers-layout">
+                <div class="ma-layers-copy">
+                    <span class="section-label">La Prueba HD · Ingeniería en 4 Capas</span>
+                    <h2 class="section-title" id="brush-title">Resistente a emociones, calor y flashes</h2>
+                    <p class="ma-layers-lead">
+                        Haz scroll para separar en 3D las 4 micro-capas de nuestro blindaje profesional y descubre cómo se funden en una segunda piel HD de 16+ horas.
                     </p>
-                    <ul class="er-brush__claims" data-er-reveal>
-                        <li><i class="fas fa-face-sad-tear" aria-hidden="true"></i> Emociones</li>
-                        <li><i class="fas fa-temperature-high" aria-hidden="true"></i> Calor</li>
-                        <li><i class="fas fa-camera-retro" aria-hidden="true"></i> Flashes</li>
-                    </ul>
-                    <div class="er-brush__controls" data-er-reveal>
-                        <button type="button" class="er-brush__btn" data-er-brush="reveal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Revelar look completo</button>
-                        <button type="button" class="er-brush__btn er-brush__btn--ghost" data-er-brush="reset"><i class="fas fa-paintbrush" aria-hidden="true"></i> Maquillar de nuevo</button>
+
+                    <div class="ma-layers-nav" role="tablist" aria-label="Capas cosméticas del blindaje HD">
+                        <span class="ma-layers-rail" aria-hidden="true"><span class="ma-layers-rail__fill"></span></span>
+
+                        <button type="button" class="ma-layer-step is-active" role="tab" aria-selected="true" data-layer-target="1">
+                            <span class="ma-layer-step__num">01</span>
+                            <span class="ma-layer-step__body">
+                                <strong>Skin Prep &amp; Primer</strong>
+                                <small>Hidratación en sérum + velo sellador de poros</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="ma-layer-step" role="tab" aria-selected="false" data-layer-target="2">
+                            <span class="ma-layer-step__num">02</span>
+                            <span class="ma-layer-step__body">
+                                <strong>Base Segunda Piel HD</strong>
+                                <small>Cobertura flexible 4K sin efecto máscara</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="ma-layer-step" role="tab" aria-selected="false" data-layer-target="3">
+                            <span class="ma-layer-step__num">03</span>
+                            <span class="ma-layer-step__body">
+                                <strong>Visagismo &amp; Rubor</strong>
+                                <small>Colorimetría, pómulos luminosos y mirada definida</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="ma-layer-step" role="tab" aria-selected="false" data-layer-target="4">
+                            <span class="ma-layer-step__num">04</span>
+                            <span class="ma-layer-step__body">
+                                <strong>Micro-Sellado Waterproof 16h</strong>
+                                <small>Escudo contra lágrimas, calor y flashes</small>
+                            </span>
+                        </button>
                     </div>
-                    <div data-er-reveal>
+
+                    <div class="ma-layers-actions">
                         <a href="https://wa.me/525661430855?text=Hola%20Marian%2C%20quiero%20cotizar%20mi%20look%20HD" class="btn btn-primary ma-btn-lipstick track-gtag" data-gtag-event="generate_lead" data-gtag-method="whatsapp" data-gtag-label="brush_reveal_whatsapp" target="_blank" rel="noopener">
                             <i class="fab fa-whatsapp"></i> Quiero mi look HD
                         </a>
+                        <button type="button" class="er-brush__btn er-brush__btn--ghost" data-ma-layers-toggle aria-label="Alternar vista 3D de capas o look HD fusionado">
+                            <i class="fas fa-layer-group" aria-hidden="true"></i>
+                            <span>Fusionar look HD</span>
+                        </button>
                     </div>
                 </div>
 
-                <figure class="er-brush__stage" data-focus-x="0.5" data-focus-y="0.35" data-reveal-threshold="0.6" data-er-reveal>
-                    <img class="er-brush__img er-brush__img--before"
-                        src="https://res.cloudinary.com/lealtix-media/image/upload/e_saturation:-60/e_contrast:-20/e_brightness:6/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg"
-                        alt="Referencia de piel preparada antes del acabado de maquillaje HD"
-                        width="800" height="1000" loading="lazy" decoding="async" draggable="false">
-                    <img class="er-brush__img er-brush__img--after"
-                        src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_1000/v1767980710/maquillaje-novia-natural-glowskin.jpg_xlfnq6.jpg"
-                        alt="Look final de maquillaje de novia HD con piel glow por Marian Angeles"
-                        width="800" height="1000" loading="lazy" decoding="async" draggable="false">
-                    <canvas class="er-brush__canvas" aria-hidden="true"></canvas>
-                    <span class="er-brush__cursor" aria-hidden="true"></span>
-                    <span class="er-brush__tag er-brush__tag--before" aria-hidden="true">Piel preparada</span>
-                    <span class="er-brush__tag er-brush__tag--after" aria-hidden="true">Look HD</span>
-                    <figcaption class="er-brush__hint"><i class="fas fa-paintbrush" aria-hidden="true"></i> Pinta con el cursor para revelar</figcaption>
-                </figure>
+                <div class="ma-layers-viewport">
+                    <div class="ma-layers-hud" aria-live="polite">
+                        <span class="ma-layers-hud__dot" aria-hidden="true"></span>
+                        <span class="ma-layers-hud__text" data-ma-layers-status>CAPA 01 / 04 · SKIN PREP &amp; PRIMER</span>
+                    </div>
+
+                    <div class="ma-layers-scene">
+                        <div class="ma-layers-stack">
+                            <!-- Capa 01: Skin Prep & Primer (piel preparada luminosa) -->
+                            <div class="ma-layer-plane ma-layer-plane--1 is-focused" data-layer="1">
+                                <img src="https://res.cloudinary.com/lealtix-media/image/upload/e_saturation:-48/e_contrast:-14/e_brightness:5/f_auto,q_auto,w_1000/v1767933487/transformacion-maquillaje-boda-dia_xy7jik.jpg"
+                                     alt="Capa 01: Skin Prep e hidratación profunda antes del maquillaje HD"
+                                     width="800" height="1000" loading="lazy" decoding="async" draggable="false">
+                                <span class="ma-layer-plane__veil ma-layer-plane__veil--prep" aria-hidden="true"></span>
+                                <span class="ma-layer-callout" aria-hidden="true"><em>01</em> Skin Prep</span>
+                            </div>
+
+                            <!-- Capa 02: Base Segunda Piel HD (velo satinado óptico) -->
+                            <div class="ma-layer-plane ma-layer-plane--2" data-layer="2" aria-hidden="true">
+                                <span class="ma-layer-plane__veil ma-layer-plane__veil--base"></span>
+                                <span class="ma-layer-callout"><em>02</em> Base HD 4K</span>
+                            </div>
+
+                            <!-- Capa 03: Visagismo & Rubor (mapa arquitectónico de luz y colorimetría) -->
+                            <div class="ma-layer-plane ma-layer-plane--3" data-layer="3" aria-hidden="true">
+                                <span class="ma-layer-plane__veil ma-layer-plane__veil--color"></span>
+                                <svg class="ma-layer-visagism" viewBox="0 0 400 500" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                                    <!-- Arcos de contorno y luz editorial sobre pómulos, cejas y labios -->
+                                    <ellipse cx="200" cy="235" rx="116" ry="152" stroke="rgba(212,175,55,0.42)" stroke-width="1" stroke-dasharray="4 6"/>
+                                    <path d="M126 196 Q156 176 184 192" stroke="#E6C994" stroke-width="1.35" stroke-linecap="round"/>
+                                    <path d="M216 192 Q244 176 274 196" stroke="#E6C994" stroke-width="1.35" stroke-linecap="round"/>
+                                    <!-- Puntos de iluminador champagne -->
+                                    <circle cx="144" cy="252" r="24" fill="url(#maBlushL)" opacity="0.65"/>
+                                    <circle cx="256" cy="252" r="24" fill="url(#maBlushR)" opacity="0.65"/>
+                                    <circle cx="200" cy="252" r="6" fill="#F3DC8A" opacity="0.85"/>
+                                    <path d="M168 318 Q200 306 232 318 Q200 338 168 318 Z" fill="rgba(217,138,132,0.34)" stroke="rgba(243,220,138,0.65)" stroke-width="1"/>
+                                    <defs>
+                                        <radialGradient id="maBlushL" cx="0.5" cy="0.5" r="0.5">
+                                            <stop offset="0%" stop-color="#E5A299" stop-opacity="0.72"/>
+                                            <stop offset="100%" stop-color="#E5A299" stop-opacity="0"/>
+                                        </radialGradient>
+                                        <radialGradient id="maBlushR" cx="0.5" cy="0.5" r="0.5">
+                                            <stop offset="0%" stop-color="#E5A299" stop-opacity="0.72"/>
+                                            <stop offset="100%" stop-color="#E5A299" stop-opacity="0"/>
+                                        </radialGradient>
+                                    </defs>
+                                </svg>
+                                <span class="ma-layer-callout"><em>03</em> Visagismo &amp; Rubor</span>
+                            </div>
+
+                            <!-- Capa 04: Micro-Sellado Waterproof 16h (escudo cristalino anti-flashback) -->
+                            <div class="ma-layer-plane ma-layer-plane--4" data-layer="4" aria-hidden="true">
+                                <span class="ma-layer-plane__veil ma-layer-plane__veil--shield"></span>
+                                <span class="ma-layer-shield-badge">
+                                    <i class="fas fa-shield-halved"></i> 16H · WATERPROOF · 0% FLASHBACK
+                                </span>
+                                <span class="ma-layer-callout"><em>04</em> Sellado 16h</span>
+                            </div>
+
+                            <!-- Look HD Fusionado Final -->
+                            <div class="ma-layer-final" data-ma-layers-final>
+                                <img src="https://res.cloudinary.com/lealtix-media/image/upload/f_auto,q_auto,w_1000/v1767933487/transformacion-maquillaje-boda-dia_xy7jik.jpg"
+                                     alt="Look final de maquillaje HD fusionado en 4 capas por Marian Angeles"
+                                     width="800" height="1000" loading="lazy" decoding="async" draggable="false">
+                                <span class="ma-layer-flare" aria-hidden="true"></span>
+                                <span class="ma-layer-final__badge" aria-hidden="true">
+                                    <i class="fas fa-sparkles"></i> Piel HD · 0% Flashback · 16+ Hrs
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -1906,7 +1992,7 @@
         window.__maTaxiLib = { Core, Transition };
         window.dispatchEvent(new CustomEvent('ma:taxi-ready'));
     </script>
-    <script src="js/editorial-remaster.js?v=2.6.0" defer></script>
+    <script src="js/editorial-remaster.js?v=2.7.0" defer></script>
     
 </body>
 </html>
