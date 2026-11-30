@@ -671,7 +671,7 @@
 @media (max-width: 991.98px) {
     .ma-zone-hero {
         min-height: auto;
-        padding: 196px 0 64px;
+        padding: 146px 0 56px;
     }
 
     .ma-zone-hero__grid,
@@ -692,7 +692,7 @@
 
 @media (max-width: 640px) {
     .ma-zone-hero {
-        padding: 214px 0 54px;
+        padding: 140px 0 48px;
     }
 
     .ma-zone-specs {

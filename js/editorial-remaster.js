@@ -449,15 +449,17 @@
 
     // -------------------------------------------------------
     // 4. Partículas de Polvo Iluminador (#ma-shimmer-canvas)
+    //    Desktop: estela del pincel · Móvil: destellos 24K al toque y al maquillar
     // -------------------------------------------------------
     function initShimmerCanvas() {
         var canvas = document.getElementById('ma-shimmer-canvas');
-        if (!canvas || !canvas.getContext || !isFinePointer || prefersReduced) return null;
+        if (!canvas || !canvas.getContext || prefersReduced) return null;
 
         var ctx = canvas.getContext('2d');
         var w = 0, h = 0, dpr = 1;
-        var MAX = 90;
+        var MAX = isFinePointer ? 90 : 32;
         var pool = [];
+        var wasDirty = false;
         var COLORS = [
             [212, 175, 55],  // Oro puro
             [230, 201, 148], // Champagne
@@ -469,7 +471,7 @@
         }
 
         function resize() {
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            dpr = Math.min(window.devicePixelRatio || 1, isFinePointer ? 2 : 1.5);
             w = window.innerWidth;
             h = window.innerHeight;
             canvas.width = Math.round(w * dpr);
@@ -496,12 +498,25 @@
                     p.maxLife = 0.42 + Math.random() * 0.45;
                     p.col = customRgb || COLORS[Math.floor(Math.random() * COLORS.length)];
                     spawned++;
+                    wasDirty = true;
                 }
             }
         }
 
+        // En móvil/táctil: destello sutil de polvo dorado 24K al tocar botones y tarjetas
+        if (!isFinePointer) {
+            var TOUCH_SEL = 'a, button, .service-card, .service-area-card, .ma-deck-stage, .ma-layer-step, .gallery-item, .ma-zone-swatch, .ma-atlas-card';
+            document.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'mouse') return;
+                var t = e.target;
+                if (t && t.closest && t.closest(TOUCH_SEL)) {
+                    spawn(e.clientX, e.clientY, 6, true);
+                }
+            }, { passive: true });
+        }
+
         function tick(now, dt) {
-            if (document.hidden || !w || !h) return;
+            if (document.hidden || !w || !h || !wasDirty) return;
             var any = false;
             ctx.clearRect(0, 0, w, h);
 
@@ -529,6 +544,7 @@
                 ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
                 ctx.fill();
             }
+            wasDirty = any;
             return any;
         }
 
@@ -1197,6 +1213,7 @@
             return { x: e.clientX - r.left, y: e.clientY - r.top };
         }
 
+        var lastTouchSpark = 0;
         function onPaint(e) {
             if (!st.ready || st.revealed) return;
             if (!st.painted) {
@@ -1205,6 +1222,10 @@
             }
             var p = pointFromEvent(e);
             paintLine(p.x, p.y, 1);
+            if (!isFinePointer && shimmerController && performance.now() - lastTouchSpark > 48) {
+                lastTouchSpark = performance.now();
+                shimmerController.spawn(e.clientX, e.clientY, 2, true);
+            }
         }
 
         addViewListener(stage, 'pointerenter', function () { st.last = null; });
@@ -1213,6 +1234,9 @@
             if (e.target && e.target.closest && e.target.closest('[data-ma-hero-toggle]')) return;
             st.dragging = true;
             st.last = null;
+            if (e.pointerType !== 'mouse' && stage.setPointerCapture && e.pointerId != null) {
+                try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+            }
             onPaint(e);
         });
         addViewListener(stage, 'pointermove', function (e) {
@@ -1627,8 +1651,24 @@
             });
         }
 
-        // Clic directo sobre la tarjeta activa avanza suavemente al siguiente paso
+        // Gesto táctil swipe izquierda/derecha sobre el mazo 3D + clic directo para avanzar
+        var swipeStartX = 0, swipeStartY = 0, justSwiped = false;
+        addViewListener(stage, 'pointerdown', function (e) {
+            swipeStartX = e.clientX;
+            swipeStartY = e.clientY;
+        });
+        addViewListener(stage, 'pointerup', function (e) {
+            var dx = e.clientX - swipeStartX;
+            var dy = e.clientY - swipeStartY;
+            if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
+                justSwiped = true;
+                if (dx < 0) goToStep((activeIdx + 1) % cards.length);
+                else goToStep((activeIdx - 1 + cards.length) % cards.length);
+                window.setTimeout(function () { justSwiped = false; }, 120);
+            }
+        });
         addViewListener(stage, 'click', function () {
+            if (justSwiped) return;
             goToStep((activeIdx + 1) % cards.length);
         });
 
@@ -1773,16 +1813,37 @@
         });
 
         mm.add('(max-width: 991.98px), (max-height: 619.98px)', function () {
+            // Sincroniza barra dorada de progreso al deslizar el carrusel horizontal táctil
+            var onMobScroll = function () {
+                var maxScroll = Math.max(1, viewport.scrollWidth - viewport.clientWidth);
+                var p = clamp(viewport.scrollLeft / maxScroll, 0, 1);
+                if (hudFill) hudFill.style.transform = 'scaleX(' + Math.max(0.06, p).toFixed(4) + ')';
+            };
+            onMobScroll();
+            viewport.addEventListener('scroll', onMobScroll, { passive: true });
+
+            // Precarga progresiva para el carrusel táctil horizontal
+            if ('IntersectionObserver' in window) {
+                var mobIO = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (entry) {
+                        if (entry.isIntersecting) {
+                            toArray(track.querySelectorAll('img[loading="lazy"]')).forEach(function (im) { im.loading = 'eager'; });
+                            mobIO.disconnect();
+                        }
+                    });
+                }, { rootMargin: '400px 0px' });
+                mobIO.observe(section);
+                trackObserver(mobIO);
+            }
+
             calligraphyPaths.forEach(function (path) {
-                var quote = path.closest('.ma-gallery-quote');
-                if (!quote) return;
-                gsap.to(path, {
-                    strokeDashoffset: 0,
-                    duration: 1.4,
-                    ease: 'power2.out',
-                    scrollTrigger: { trigger: quote, start: 'top 86%', once: true }
-                });
+                path.style.strokeDashoffset = '0';
             });
+
+            return function () {
+                viewport.removeEventListener('scroll', onMobScroll);
+                if (hudFill) hudFill.style.transform = 'scaleX(0)';
+            };
         });
     }
 
@@ -2199,8 +2260,9 @@
             safe('reveals', function () { initReveals(viewEl); });
         }
 
-        // Las atmósferas se registran DESPUÉS de crear los pins (#ritual y #gallery)
+        // Las atmósferas y el enfoque dorado móvil se registran tras crear los pins
         safe('atmospheres', function () { initAtmospheres(viewEl); });
+        safe('mobileFocus', function () { initMobileScrollFocus(viewEl); });
 
         if (hasST) {
             ScrollTrigger.sort();
@@ -2325,6 +2387,30 @@
     }
 
     // -------------------------------------------------------
+    // 16B. Experiencia Móvil Awwwards (Header colapsable + Brillo dorado al scroll)
+    // -------------------------------------------------------
+    function initMobileChrome() {
+        var sync = function () {
+            root.classList.toggle('ma-mob-scrolled', (window.scrollY || window.pageYOffset || 0) > 60);
+        };
+        sync();
+        window.addEventListener('scroll', sync, { passive: true });
+    }
+
+    function initMobileScrollFocus(scope) {
+        if (isFinePointer || !('IntersectionObserver' in window)) return;
+        var cards = toArray((scope || document).querySelectorAll('.service-card, .service-area-card, .ma-atlas-card'));
+        if (!cards.length) return;
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                en.target.classList.toggle('is-in-focus', en.isIntersecting);
+            });
+        }, { rootMargin: '-28% 0px -28% 0px', threshold: 0.15 });
+        cards.forEach(function (c) { io.observe(c); });
+        trackObserver(io);
+    }
+
+    // -------------------------------------------------------
     // INIT GLOBAL
     // -------------------------------------------------------
     function init() {
@@ -2336,6 +2422,7 @@
 
         safe('lenis', initLenis);
         safe('anchors', initAnchors);
+        safe('mobileChrome', initMobileChrome);
         safe('silk', function () { silkController = initSilkBg(); });
         safe('shimmer', function () { shimmerController = initShimmerCanvas(); });
         safe('cursor', function () { cursorController = initGlobalBrushCursor(); });
