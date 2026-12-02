@@ -204,9 +204,10 @@
             sendTrackingEvent(eventName, method, label, value);
 
             // Para links externos (no _blank), permitir navegación después del evento
-            // Ignorar enlaces de ancla interna (#...) para preservar smooth scroll
+            // Ignorar enlaces de ancla interna (#...) y rutas SPA gestionadas por Taxi.js
             const hrefAttr = el.getAttribute('href');
-            if (el.href && el.target !== '_blank' && hrefAttr && !hrefAttr.startsWith('#')) {
+            const isTaxiRoute = !!(window.__maTaxiActive && el.origin === window.location.origin);
+            if (el.href && el.target !== '_blank' && hrefAttr && !hrefAttr.startsWith('#') && !isTaxiRoute) {
                 e.preventDefault();
                 setTimeout(function () {
                     window.location = el.href;
@@ -278,10 +279,12 @@
             if (targetSection) {
                 // Use scrollIntoView to avoid forced synchronous layouts
                 // and remove the need to read layout properties like offsetTop.
-                targetSection.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
+                if (typeof window.erScrollTo === 'function') {
+                    // Editorial Remaster: scroll sincronizado con Lenis
+                    window.erScrollTo(targetSection);
+                } else {
+                    targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
                 
                 // Close mobile menu if open
                 if (navMenu.classList.contains('active')) {
@@ -569,7 +572,7 @@
     // KEYBOARD NAVIGATION FOR MODAL
     // ===================================
     function handleKeyPress(e) {
-        if (!modal.classList.contains('active')) return;
+        if (!modal || !modal.classList.contains('active')) return;
         
         switch(e.key) {
             case 'Escape':
@@ -627,10 +630,11 @@
         
         // Scroll to top on click
         scrollBtn.addEventListener('click', () => {
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
+            if (typeof window.erScrollTo === 'function') {
+                window.erScrollTo(0);
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         });
     }
 
@@ -901,11 +905,13 @@
         }
         
         // Close modal on background click
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                closeModal();
-            }
-        });
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+        }
         
         // Keyboard navigation
         document.addEventListener('keydown', handleKeyPress);
